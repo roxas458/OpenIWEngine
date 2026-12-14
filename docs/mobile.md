@@ -1,8 +1,8 @@
-# Mobile foundation 0.6.0
+# Mobile foundation 0.7.0
 
 This is a native asset-preview application, not a game. The default GPU path renders indexed mesh geometry with depth testing via Vulkan/Metal. CPU texture preview is a fallback. Touch drag and a logical left joystick rotate the camera. Hardware behavior and original game resources remain unverified.
 
-Android: after installing the debug APK, launch the separate "Import OpenIWEngine assets" icon, choose a local IWD, IWI, FF or OBJ file through the system picker, and restart the main app. Imports are copied into private storage with a 512 MiB file limit. FF files are stored but not rendered. iOS: after launching a signed build, place local IWD/IWI/OBJ files under Files > On My iPhone > OpenIWEngine > game-data/main, FF under zone, then restart. No original data is bundled.
+Android: after installing the debug APK, launch the separate "Import OpenIWEngine assets" icon, choose a local IWD, IWI, FF, OBJ, XMODEL_EXPORT or D3DBSP file through the system picker, and restart the main app. Imports are copied into private storage with a 512 MiB file limit. FF files are stored but not rendered. iOS: after launching a signed build, place local IWD/IWI/OBJ files under Files > On My iPhone > OpenIWEngine > game-data/main, FF under zone, then restart. No original data is bundled.
 
 ## Android (ARM64)
 Install JDK 17, Gradle 8.9, Android SDK 35, NDK 27.2.12479018 and CMake 3.22.1. From repository root:
@@ -27,3 +27,5 @@ cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iph
 cmake --build build-ios --config Release --target openiw-window
 ```
 CI packages an unsigned device IPA with source license notices. This is not installable on a normal iPhone without appropriate signing and provisioning. No signing bypass is implemented. No physical device testing is performed in CI.
+
+For local builds prepare the shader header with Python 3 and glslangValidator on the host: `python3 tools/compile-shaders.py generated/mesh_shaders.hpp`. CI does this automatically before cross-compilation.

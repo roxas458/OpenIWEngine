@@ -25,3 +25,7 @@ CI packages include the project license and upstream license files. Correspondin
 ## GPU shaders
 
 The build uses the pinned SDL3 test/testgpu/testgpu_spirv.h and testgpu_metallib.h shaders directly from SDL's dependency checkout. The corresponding upstream cube.glsl, cube.metal and license are retained at that revision. These shaders implement vertex-color rendering, not game material shaders.
+
+## 0.7.0
+
+The current mesh shaders are original project code in shaders/ and src/hardware.cpp. Earlier SDL example shader usage is retained in history. glslangValidator is a build-time tool, not linked to the application. IW3 BSP format research references are recorded in docs/architecture.md; XMODEL_EXPORT layout researched from the pinned OpenAssetTools writer. No upstream source copied into the new parsers.

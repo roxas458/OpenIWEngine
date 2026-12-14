@@ -11,7 +11,19 @@ permissions:
   contents: read
 
 jobs:
+  shaders:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - run: sudo apt-get update && sudo apt-get install -y glslang-tools
+      - run: python3 tools/compile-shaders.py generated/mesh_shaders.hpp
+      - uses: actions/upload-artifact@v4
+        with:
+          name: mesh-shaders
+          path: generated/mesh_shaders.hpp
+          if-no-files-found: error
   build:
+    needs: shaders
     strategy:
       fail-fast: false
       matrix:
@@ -19,6 +31,10 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          name: mesh-shaders
+          path: generated
       - name: Linux display dependencies
         if: runner.os == 'Linux'
         run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxkbcommon-dev libgl1-mesa-dev mesa-vulkan-drivers xvfb xauth
@@ -42,6 +58,6 @@ jobs:
         run: cmake --install build --config Release --prefix package
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenIWEngine-0.6.0-${{ matrix.os }}-x64
+          name: OpenIWEngine-0.7.0-${{ matrix.os }}-x64
           path: package/
           if-no-files-found: error

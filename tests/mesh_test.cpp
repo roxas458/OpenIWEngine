@@ -4,7 +4,7 @@
 #include <sstream>
 #include <cmath>
 int main(){
-    std::istringstream obj("v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nf 1/1 2/2 3/3 4/4\n");
+    std::istringstream obj("v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nf 1/1 2/2 3/3 4/4\n");
     auto mesh=openiw::read_obj(obj);
     if(!mesh||mesh->vertices.size()!=4||mesh->indices!=std::vector<std::uint32_t>{0,1,2,0,2,3})return 1;
     if(mesh->vertices[0].x!=-1.f||mesh->vertices[2].y!=1.f)return 2;

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.7.0 — Advanced IW3 Asset Runtime & World Rendering
+
+- Original textured SPIR-V/MSL shaders, UV/normal-aware OBJ, GPU texture sampling.
+- Static XMODEL_EXPORT v6 parser and experimental standalone IBSP v22 draw surfaces.
+- Single material texture selection, directional vertex lighting, expanded mobile import.
+- Fix iOS SDL_GetUserFolder ownership/type; shader generation and regression tests in CI.
+- No raw FastFile XModel/XSurface/GfxWorld relocation or original campaign rendering yet.
+
 ## 0.6.0 — Native Hardware Rendering & Original Model Integration
 
 - SDL GPU indexed mesh rendering, upstream SDL sample shaders, depth buffer and orbit projection.

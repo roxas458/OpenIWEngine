@@ -32,3 +32,7 @@ IWD is now file-backed (512 MiB per archive, 128 mounts, 64 MiB per asset); entr
 ## 0.6.0 hardware mesh path
 
 Static geometry is normalized to a bounded unit-scale preview, uploaded once into vertex/index GPU buffers, and rendered with a depth target recreated on resize. The matrix is passed as a vertex uniform. SDL sample shaders render vertex colors, with a texture-derived tint only. OBJ parsing is a conversion bridge for upstream XModel exporters, not a native XModel loader. Bounded FastFile inflation validates a complete zlib stream but does not parse game-specific zone data. No original models or physical GPU tests are included in CI. A separate Linux software Vulkan smoke runs the indexed pipeline with a synthetic OBJ.
+
+## 0.7.0 textured preview
+
+Project GLSL is compiled to SPIR-V by glslangValidator, while SDL GPU compiles MSL on Metal. Static vertex/index buffers and one sampled texture are uploaded once. OBJ and XMODEL_EXPORT retain UVs, basic normal-derived vertex lighting and a single texture hint. D3DBSP reads bounded layered/simple triangle soup geometry; standalone files only. Raw IW3 XModel and XSurface are embedded in zones and require relocations and asset resolution, which are not implemented. References: https://wiki.zeroy.com/index.php?title=Call_of_Duty_4:_d3dbsp and https://snake-biscuits.github.io/bsp_tool/supported/cod_mw.html . Format facts only, no source code copied.

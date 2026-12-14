@@ -8,8 +8,10 @@ struct HardwareMesh {
     SDL_GPUBuffer* indices{};
     SDL_GPUGraphicsPipeline* pipeline{};
     SDL_GPUTexture* depth{};
+    SDL_GPUTexture* albedo{};
+    SDL_GPUSampler* sampler{};
     Uint32 width{},height{},count{};
-    bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&);
+    bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&, const openiw::Texture&);
     bool draw(SDL_Window*,float yaw,float pitch,float distance);
     void release();
 };

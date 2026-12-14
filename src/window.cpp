@@ -24,12 +24,15 @@ bool lifecycle(void*,SDL_Event* e){
 namespace fs=std::filesystem;
 fs::path local_data(){
 #if defined(SDL_PLATFORM_IOS)
-    char* path=SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
+    const char* path=SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
 #else
     char* path=SDL_GetPrefPath("OpenIWEngine","OpenIWEngine");
 #endif
     if(!path)return {};
-    fs::path root=fs::path(path)/"game-data";SDL_free(path);
+    fs::path root=fs::path(path)/"game-data";
+#if !defined(SDL_PLATFORM_IOS)
+    SDL_free(path);
+#endif
     std::error_code ec;fs::create_directories(root/"main",ec);fs::create_directories(root/"zone",ec);
     SDL_Log("Data directory: %s",root.string().c_str());return root;
 }
@@ -100,7 +103,7 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;const char* backend="vulkan";fs::path data,model;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;const char* backend="vulkan";fs::path data,model,explicit_texture;
 #if defined(SDL_PLATFORM_ANDROID)
     backend="vulkan";
 #elif defined(SDL_PLATFORM_APPLE)
@@ -113,6 +116,7 @@ int main(int argc,char** argv){
         else if(a=="--vulkan")backend="vulkan";else if(a=="--metal")backend="metal";
         else if(a=="--data"&&i+1<argc)data=argv[++i];
         else if(a=="--model"&&i+1<argc)model=argv[++i];
+        else if(a=="--texture"&&i+1<argc)explicit_texture=argv[++i];
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
@@ -121,29 +125,58 @@ int main(int argc,char** argv){
     auto asset=(smoke||gpu_smoke)?openiw::checker_texture():preview_asset(root);
     if(model.empty()&&!root.empty()){
         std::error_code ec;fs::directory_iterator it(root/"main",ec),end;
-        while(!ec&&it!=end){auto p=it->path();if(p.extension()==".obj"&&it->is_regular_file(ec)){model=p;break;}it.increment(ec);}
+        while(!ec&&it!=end){auto p=it->path();if((p.extension()==".obj"||p.extension()==".xmodel_export"||p.extension()==".d3dbsp")&&it->is_regular_file(ec)){model=p;break;}it.increment(ec);}
     }
     auto mesh=openiw::sample_mesh();bool imported=false;
     if(!model.empty()){
         std::error_code ec;
         auto size=fs::file_size(model,ec);
-        if(!ec&&size<=32u*1024u*1024u){
-            std::ifstream in(model);
-            if(auto loaded=openiw::read_obj(in)){mesh=std::move(*loaded);imported=true;SDL_Log("OBJ mesh loaded: %zu vertices",mesh.vertices.size());}
+        if(!ec&&size<=128u*1024u*1024u){
+            std::optional<openiw::Mesh> loaded;
+            if(model.extension()==".d3dbsp"){
+                std::ifstream in(model,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
+                if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))loaded=openiw::read_iw3_bsp(bytes);
+            }else if(size<=32u*1024u*1024u){
+                std::ifstream in(model);
+                loaded=model.extension()==".xmodel_export"?openiw::read_xmodel_export(in):openiw::read_obj(in);
+            }
+            if(loaded){mesh=std::move(*loaded);imported=true;SDL_Log("Mesh loaded: %zu vertices",mesh.vertices.size());}
         }
-        if(!imported){SDL_Log("Cannot load OBJ model");SDL_Quit();return 1;}
+        if(!imported){SDL_Log("Cannot load static model/map");SDL_Quit();return 1;}
     }
-    openiw::tint_mesh(mesh,asset);
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.6.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    if(!explicit_texture.empty()){
+        std::error_code ec;auto size=fs::file_size(explicit_texture,ec);
+        std::optional<openiw::Texture> loaded;
+        if(!ec&&size<=64u*1024u*1024u){
+            std::ifstream in(explicit_texture,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
+            if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))loaded=openiw::decode_iwi6(bytes);
+        }
+        if(!loaded){SDL_Log("Cannot decode selected IWI");SDL_Quit();return 1;}
+        asset=std::move(*loaded);
+    }else if(imported&&!mesh.texture_name.empty()&&!root.empty()){
+        // Resolve only the basename against local IWD entries, never an exported filesystem path.
+        auto name=fs::path(mesh.texture_name).stem().string();
+        if(!name.empty()){
+            auto key=openiw::virtual_path("images/"+name+".iwi");
+            if(key)for(const auto& item:openiw::scan_assets(root).entries){
+                if(item.kind!=openiw::AssetKind::iwd_archive)continue;
+                openiw::Vfs vfs;std::string error;
+                if(vfs.mount_iwd(root/item.path,error))if(auto bytes=vfs.read(*key))if(auto image=openiw::decode_iwi6(*bytes)){
+                    asset=std::move(*image);SDL_Log("Material texture: %s",key->c_str());break;
+                }
+            }
+        }
+    }
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.7.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
     if(backend){
         bool metal=std::string_view(backend)=="metal";
-        gpu=SDL_CreateGPUDevice(metal?SDL_GPU_SHADERFORMAT_METALLIB:SDL_GPU_SHADERFORMAT_SPIRV,false,backend);
+        gpu=SDL_CreateGPUDevice(metal?SDL_GPU_SHADERFORMAT_MSL:SDL_GPU_SHADERFORMAT_SPIRV,false,backend);
         if(gpu){
             bool claimed=SDL_ClaimWindowForGPUDevice(gpu,window);
-            if(claimed&&!texture_only)hardware_active=hardware.init(gpu,window,mesh);
+            if(claimed&&!texture_only)hardware_active=hardware.init(gpu,window,mesh,asset);
             if(!hardware_active)hardware.release();
             if(!claimed||(!hardware_active&&!gpu_image.init(gpu))){gpu_image.release();if(claimed)SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);gpu=nullptr;}
         }

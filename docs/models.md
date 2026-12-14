@@ -13,3 +13,7 @@ On iOS select Metal, on Android use the separate asset-import activity for an OB
 Left touch zone is a logical (not drawn) orbit joystick. Drag on the right to rotate. Desktop mouse drag rotates and wheel zooms.
 
 Linux CI additionally runs --gpu-smoke against a synthetic OBJ under Xvfb with Mesa's software Vulkan implementation, without silently falling back to the CPU preview. This is a pipeline execution check, not a physical GPU performance test.
+
+## 0.7.0
+
+The new pipeline replaces the sample color shaders with project-owned textured GLSL/MSL shaders. OBJ supports UV and normal indices. Static XMODEL_EXPORT v6 text is read directly, including per-corner normals/colors/UV and the first referenced material image name. Standalone D3DBSP v22 layered/simple draw geometry is parsed experimentally; no original FastFile world extraction, collision, entities or lighting simulation. Bounds and local indices are validated, and geometry is normalized for orbit preview. Only one texture is applied per mesh; it is selected from a matching IWD image when available or by --texture <local.iwi>. It is not a full material system. Mobile imports accept .obj, .xmodel_export and .d3dbsp. No visual joystick overlay yet. No original game fixtures are distributed.
