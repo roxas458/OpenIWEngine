@@ -119,7 +119,7 @@ std::optional<NativeScene> assemble_resolved_scene(const ZoneArena& arena,const 
     for(auto& range:mesh->ranges)if(range.lightmap>=maps->size())range.lightmap=255;
     PreviewTransform transform;
     if(!normalize_mesh(*mesh,&transform))return std::nullopt;
-    NativeScene scene{std::move(*mesh),std::move(*maps)};
+    NativeScene scene{std::move(*mesh),std::move(*maps),{},{},{},{}};
     if(s.clipmap){
         auto clip=read_resolved_clip_triangles(arena,s.clipmap);
         if(!clip||!transform.apply_to(*clip))return std::nullopt;

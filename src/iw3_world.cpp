@@ -47,7 +47,8 @@ std::optional<Mesh> read_iw3_bsp(Span b){
             for(unsigned j=0;j<ni;++j){auto idx=u16(inds,2*std::size_t(fi+j));if(idx>=nv)return std::nullopt;m.indices.push_back(start+idx);}
         }
     }
-    if(!normalize_mesh(m))return std::nullopt;return m;
+    if(!normalize_mesh(m))return std::nullopt;
+    return m;
 }
 std::optional<Mesh> read_xmodel_export(std::istream& in){
     Mesh m;std::vector<std::array<float,3>> pos;std::vector<bool> seen;

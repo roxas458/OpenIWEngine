@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.17.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.18.0 LANGUAGES C CXX)
 
 include(CTest)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -62,6 +62,9 @@ if(BUILD_TESTING)
     add_executable(openiw_zone_test tests/zone_test.cpp)
     target_link_libraries(openiw_zone_test PRIVATE openiw_core miniz)
     add_test(NAME zone_catalog COMMAND openiw_zone_test)
+    add_executable(openiw_technique_test tests/technique_test.cpp)
+    target_link_libraries(openiw_technique_test PRIVATE openiw_core)
+    add_test(NAME technique_prefix COMMAND openiw_technique_test)
     add_executable(openiw_native_geometry_test tests/native_geometry_test.cpp)
     target_link_libraries(openiw_native_geometry_test PRIVATE openiw_core)
     add_test(NAME native_geometry COMMAND openiw_native_geometry_test)
@@ -120,8 +123,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 17
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.17.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 18
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.18.0
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.openiwengine.mobile
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)

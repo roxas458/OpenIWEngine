@@ -9,7 +9,8 @@ Texture checker_texture(){
     for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x){
         auto i=4*(y*32+x);bool a=((x/4+y/4)%2)==0;
         t.rgba[i]=a?170:55;t.rgba[i+1]=a?190:95;t.rgba[i+2]=a?210:145;t.rgba[i+3]=255;
-    }return t;
+    }
+    return t;
 }
 void render_preview(Bytes& frame,const Texture& tex,float yaw,float pitch){
     frame.resize(preview_width*preview_height*4);

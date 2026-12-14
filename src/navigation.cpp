@@ -55,8 +55,8 @@ bool SceneCollision::init(const Mesh& mesh){
             for(unsigned j=0;j<3;++j)next->indices.push_back(static_cast<int>(mesh.indices[i+j]));
     }
     if(next->indices.empty())return false;
-    next->triangles=std::make_unique<btTriangleIndexVertexArray>(static_cast<int>(next->indices.size()/3),next->indices.data(),3*sizeof(int),
-        static_cast<int>(mesh.vertices.size()),next->points.data(),3*sizeof(btScalar));
+    next->triangles=std::make_unique<btTriangleIndexVertexArray>(static_cast<int>(next->indices.size()/3),next->indices.data(),static_cast<int>(3*sizeof(int)),
+        static_cast<int>(mesh.vertices.size()),next->points.data(),static_cast<int>(3*sizeof(btScalar)));
     next->shape=std::make_unique<btBvhTriangleMeshShape>(next->triangles.get(),true);
     next->shape->setMargin(.001f);
     next->object.setCollisionShape(next->shape.get());

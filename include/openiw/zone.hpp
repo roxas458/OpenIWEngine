@@ -13,8 +13,8 @@ struct ZoneCatalog {
     std::size_t content_offset{};
 };
 struct NamedZoneAsset { std::uint32_t type{}; std::string name; std::size_t payload_size{}; };
-struct ZonePrefixResult { std::vector<NamedZoneAsset> named; std::size_t next_asset{}; std::size_t next_offset{}; std::string map_entities; bool has_map_entities{}; };
-// Leading inline RawFile and MapEnts records only. Unsupported entries stop traversal.
+struct ZonePrefixResult { std::vector<NamedZoneAsset> named; std::size_t next_asset{}; std::size_t next_offset{}; std::string map_entities; bool has_map_entities{}; std::string stop_reason; std::size_t stop_offset{}; };
+// Leading supported RawFile, MapEnts and MaterialTechniqueSet records. Unsupported entries stop traversal.
 std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uint8_t> bytes);
 std::optional<ZonePrefixResult> deserialize_zone_file(const std::filesystem::path& file);
 using ZoneBlocks = std::array<std::span<const std::uint8_t>,9>;

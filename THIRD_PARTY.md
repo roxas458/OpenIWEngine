@@ -66,3 +66,7 @@ MapEnts prefix and resolved clipMap metadata facts were researched from the pinn
 ## 0.16.0
 
 No dependency version or licensing change. The optional resolved clipMap MapEnts reference follows the PC32 layout in the pinned OpenAssetTools IW3_Assets.h. SDL3 graphics format and message-box APIs follow the already pinned SDL 3.2.10 headers.
+
+## 0.18.0
+
+PC32 graphics layout and stream allocation facts researched from pinned OpenAssetTools MaterialTechniqueSet.txt, IW3_Assets.h and zone loader sources. New bounded traversal code and synthetic fixtures are independently authored; no game shader bytecode is distributed.

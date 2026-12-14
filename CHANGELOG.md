@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.0 — Retail Asset Dependency & TechniqueSet Runtime
+
+- Add bounded MaterialTechniqueSet prefix traversal, nested graphics records, typed reusable offsets and insertion alias handling.
+- Include exact decompressed failure offsets in zone-audit and supported record names in zone-prefix.
+- Add synthetic technique traversal and malformed-reference tests.
+- Address project compiler warnings from 0.17.0 (file opening, shadowed names, aggregate initialization, indentation and integer casts).
+- Retail world support remains restricted; no original shader execution. Shipment retest requires the user's local installation.
+
 ## 0.17.0 — Native Engine Validation & First Experimental Build
 
 - Validation candidate; update all platform package versions.

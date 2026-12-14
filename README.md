@@ -2,19 +2,20 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.17.0-blue)
+![Version](https://img.shields.io/badge/version-0.18.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.17.0 — validation candidate
+## Version 0.18.0 — Retail Asset Dependency & TechniqueSet Runtime
 
-- Native and mobile packages target Windows x64, Linux x64, Android ARM64 and unsigned iOS ARM64.
-- Static instance and final world mesh validation; GPU smoke requires three rendered frames.
-- Synthetic CTest suite, Bullet collision checks, Vulkan smoke and platform packaging are the validation gates.
-- Main workflows remain manual-only. No claim of successful compilation or retail compatibility until the corresponding checks pass.
+- Experimental PC32 MaterialTechniqueSet prefix traversal: 34 technique references, passes, vertex declarations, shader program bytes, argument arrays and literal constants.
+- Logical virtual-block accounting and typed backward references to already parsed objects; top-level insert aliases for technique sets.
+- Sequential supported prefix parsing and precise failure offsets. No D3D9 bytecode execution or shader conversion.
+- 0.17.0 passed all four platform builds and 15 synthetic tests on each desktop OS. A local Windows test reported working navigation and wall collision.
+- Retail Shipment FastFile inflation and catalog reading succeeded on 0.17.0 (540 records, including 164 technique sets); its world payload did not load. The 0.18.0 parser still requires retail validation.
 
 ## Build the native foundation
 
@@ -83,7 +84,7 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.17.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.18.0 is unverified until manually compiled and tested.
 
 ## Validation checkpoint
 

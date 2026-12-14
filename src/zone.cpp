@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/zone.hpp"
+#include "technique_reader.hpp"
 #include <miniz.h>
 #include <algorithm>
 #include <fstream>
@@ -94,10 +95,19 @@ std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uin
     const auto catalog=read_zone_catalog(bytes);
     if(!catalog)return std::nullopt;
     ZonePrefixResult out;std::size_t pos=catalog->content_offset;
+    detail::TechniqueReader graphics(bytes,*catalog);
     for(const auto& item:catalog->assets){
         // IW3 RawFile: name pointer, length, buffer pointer, then inline name and buffer.
         // Never skip unknown asset payloads or guess their serialized size.
-        if((item.type!=31&&item.type!=15)||item.ref.kind!=ZoneRefKind::inline_data)break;
+        if(item.type==5){
+            auto name=graphics.read(pos,item.ref,out.next_asset);
+            if(!name){out.stop_reason="MaterialTechniqueSet: "+graphics.error();out.stop_offset=graphics.offset();break;}
+            auto end=graphics.offset();
+            out.named.push_back({item.type,std::move(*name),end-pos});++out.next_asset;pos=end;continue;
+        }
+        if((item.type!=31&&item.type!=15)||item.ref.kind!=ZoneRefKind::inline_data){
+            out.stop_reason="Unsupported asset type or reference: "+std::to_string(item.type);out.stop_offset=pos;break;
+        }
         if(bytes.size()-pos<12)return std::nullopt;
         const bool map=item.type==15;
         const auto name_ref=word(bytes,pos),length=word(bytes,pos+(map?8:4)),data_ref=word(bytes,pos+(map?4:8));
@@ -117,6 +127,7 @@ std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uin
             out.map_entities.assign(reinterpret_cast<const char*>(bytes.data()+pos),stored-1);
         }
         pos+=stored;
+        graphics.simple(item.type,name,stored);
         out.named.push_back({item.type,std::move(name),length});++out.next_asset;
     }
     out.next_offset=pos;return out;

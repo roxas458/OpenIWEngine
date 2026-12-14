@@ -24,3 +24,7 @@ Use only legally obtained local files as read-only inputs. Run openiw-resources 
 - Original world playback is not declared complete until actual files are validated.
 
 Current checkpoint: validation candidate. Consult GitHub Actions for run results. Build success is not a retail or device test.
+
+## 0.18.0 checkpoint
+
+0.17.0 native CI: Windows and Linux 15/15 tests each, both Mesa Vulkan smoke checks passed. Android APK and unsigned ARM64 iOS IPA packaged. Local user reported successful Windows test room rendering, movement and wall collision. Local Shipment audit on 0.17.0: inflate OK (47,551,332 bytes), catalog OK (540 assets), prefix 0, first unsupported type 5. The 0.18.0 synthetic technique parser tests do not establish retail compatibility. Repeat the read-only zone-audit command on the same local file using the new binary and report the decoded count, offset and reason. No retail file is included in this repository.

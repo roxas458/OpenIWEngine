@@ -19,7 +19,8 @@ int main(int argc, char** argv) {
         std::cout<<"stage=catalog status=ok assets="<<catalog->assets.size()<<'\n';
         auto prefix=openiw::deserialize_zone_prefix(*zone);
         if(!prefix){std::cout<<"stage=prefix status=invalid\n";return 1;}
-        std::cout<<"stage=prefix decoded="<<prefix->next_asset<<" of "<<catalog->assets.size()<<'\n';
+        std::cout<<"stage=prefix decoded="<<prefix->next_asset<<" of "<<catalog->assets.size()<<" next_offset="<<prefix->next_offset<<'\n';
+        if(!prefix->stop_reason.empty())std::cout<<"stage=prefix stop_offset="<<prefix->stop_offset<<" detail="<<prefix->stop_reason<<'\n';
         auto world=openiw::read_inline_world_zone(*zone);
         std::cout<<"stage=world status="<<(world.scene?"ok":"unsupported_or_invalid")<<" detail="<<world.diagnostic<<'\n';
         if(!world.scene)return 1;
@@ -57,9 +58,10 @@ int main(int argc, char** argv) {
     if(argc==3&&std::string_view(argv[1])=="zone-prefix"){
         auto result=openiw::deserialize_zone_file(argv[2]);
         if(!result){std::cerr<<"Invalid or oversized zone\n";return 1;}
-        std::cout<<"Decoded leading RawFile/MapEnts assets: "<<result->named.size()<<"\nNext asset index: "<<result->next_asset<<"\n";
-        for(const auto& item:result->named)std::cout<<item.name<<" ("<<item.payload_size<<" bytes)\n";
-        std::cout<<"Stops at first unsupported asset; no world payload loaded\n";return 0;
+        std::cout<<"Decoded supported leading assets: "<<result->named.size()<<"\nNext asset index: "<<result->next_asset<<"\n";
+        for(const auto& item:result->named)std::cout<<"type "<<item.type<<" "<<item.name<<" ("<<item.payload_size<<" bytes)\n";
+        if(!result->stop_reason.empty())std::cout<<"Stopped at "<<result->stop_offset<<": "<<result->stop_reason<<'\n';
+        std::cout<<"No world payload loaded\n";return 0;
     }
     if(argc==3&&std::string_view(argv[1])=="zone"){
         auto zone=openiw::inspect_zone_file(argv[2]);

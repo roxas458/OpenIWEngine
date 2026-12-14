@@ -100,7 +100,7 @@ WorldReadResult read_inline_world_zone(Span zone){
     if(!catalog||!prefix)return fail("Invalid zone metadata");
     if(prefix->next_asset>=catalog->assets.size())return fail("No supported world record");
     auto asset=catalog->assets[prefix->next_asset];
-    if(asset.type!=16||asset.ref.kind!=ZoneRefKind::inline_data)return fail("First unresolved asset is not an inline GfxWorld: type "+std::to_string(asset.type));
+    if(asset.type!=16||asset.ref.kind!=ZoneRefKind::inline_data)return fail("First unresolved asset is not an inline GfxWorld: type "+std::to_string(asset.type)+" at asset "+std::to_string(prefix->next_asset)+"; "+prefix->stop_reason);
     Cursor c{zone,prefix->next_offset};auto h=c.take(world_size);
     if(!h)return fail("Truncated PC32 world header");
     // Restricted static subset only. Other graph branches must be decoded by a future loader.
@@ -186,7 +186,7 @@ WorldReadResult read_inline_world_zone(Span zone){
     for(auto& range:mesh->ranges)if(range.lightmap>=maps->size())range.lightmap=255;
     PreviewTransform transform;
     if(!normalize_mesh(*mesh,&transform))return fail("Invalid combined world geometry");
-    NativeScene scene{std::move(*mesh),std::move(*maps),std::move(embedded)};
+    NativeScene scene{std::move(*mesh),std::move(*maps),std::move(embedded),{},{},{}};
     if(prefix->has_map_entities){
         auto entities=parse_scene_entities(prefix->map_entities);
         if(!entities)return fail("Invalid leading MapEnts text");

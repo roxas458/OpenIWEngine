@@ -128,7 +128,8 @@ std::optional<Mesh> read_obj(std::istream& in){
             add_mesh_range(m,first,current_material);
         }
     }
-    if(in.bad()||!normalize_mesh(m))return std::nullopt;return m;
+    if(in.bad()||!normalize_mesh(m))return std::nullopt;
+    return m;
 }
 void tint_mesh(Mesh& m,const Texture& t){
     if(t.rgba.empty()||t.rgba.size()!=std::size_t(t.width)*t.height*4)return;

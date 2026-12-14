@@ -16,7 +16,7 @@ struct Zip {
     std::FILE* file{};
     explicit Zip(const std::filesystem::path& path, std::uintmax_t size) {
 #ifdef _WIN32
-        file = _wfopen(path.c_str(), L"rb");
+        if(_wfopen_s(&file,path.c_str(),L"rb")!=0)file=nullptr;
 #else
         file = std::fopen(path.c_str(), "rb");
 #endif
@@ -66,10 +66,10 @@ bool Vfs::mount_iwd(const std::filesystem::path& file, std::string& error) {
         mz_zip_archive_file_stat stat{};
         if (!mz_zip_reader_file_stat(&zip.zip, i, &stat)) { error = "Invalid archive entry"; return false; }
         if (stat.m_is_directory) continue;
-        const auto size = mz_zip_reader_get_filename(&zip.zip, i, nullptr, 0);
-        if (size < 2 || size > 4097) { error = "Invalid archive path length"; return false; }
-        std::string raw(size, '\0');
-        if (mz_zip_reader_get_filename(&zip.zip, i, raw.data(), size) != size) {
+        const auto name_size = mz_zip_reader_get_filename(&zip.zip, i, nullptr, 0);
+        if (name_size < 2 || name_size > 4097) { error = "Invalid archive path length"; return false; }
+        std::string raw(name_size, '\0');
+        if (mz_zip_reader_get_filename(&zip.zip, i, raw.data(), name_size) != name_size) {
             error = "Cannot read archive entry name"; return false;
         }
         raw.pop_back();
