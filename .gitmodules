@@ -1,0 +1,3 @@
+[submodule "third_party/OpenAssetTools"]
+	path = third_party/OpenAssetTools
+	url = https://github.com/Laupetin/OpenAssetTools.git
