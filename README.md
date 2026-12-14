@@ -2,21 +2,20 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.7.0-blue)
+![Version](https://img.shields.io/badge/version-0.8.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.7.0
+## Version 0.8.0
 
-- Textured indexed geometry with original SPIR-V/MSL shaders, UVs and GPU sampler.
-- Static XMODEL_EXPORT v6 parser and OBJ UV/normal support.
-- Experimental standalone IW3 IBSP v22 layered/simple surface reader, normalized preview.
-- Basic directional vertex lighting, one material texture selection and explicit IWI override.
-- Visible GPU-rendered mobile orbit joystick.
-- iOS const-pointer build fix, mobile import extensions, shader compilation in CI.
+- Streaming IW3 PC unsigned FastFile metadata inspection: nine block sizes, script-string table, typed asset records and validated serialized reference descriptors.
+- Per-material indexed GPU draw ranges for OBJ and XMODEL_EXPORT v6; local IWI texture lookup and bounded texture upload.
+- Shared archive index and release of CPU geometry/texture copies after GPU upload.
+- Static BSP preview remains experimental; raw XModel/XSurface/GfxWorld deserialization and original world rendering are not implemented.
+- iOS IPA packaging command fixed; expanded synthetic tests and multi-material Vulkan smoke.
 
 ## Build the native foundation
 
@@ -33,6 +32,7 @@ The executable is named `openiw-inspect`. Run with a local installation director
 ## Native prototypes
 
 - `openiw-resources iwd <file.iwd> [virtual-path]` lists or reads local archive entries and attempts supported IWI decoding.
+- `openiw-resources zone <file.ff>` inspects IW3 zone metadata and counts asset types without loading their payloads.
 - `openiw-resources fastfile <file.ff>` recognizes the unsigned IW3 PC header and attempts bounded zlib-prefix inflation.
 - `openiw-window` opens a diagnostic SDL3 window. `--smoke` renders one hidden frame; `--vulkan` and `--metal` request the SDL GPU backend. The default GPU path draws textured indexed geometry; --model accepts OBJ, XMODEL_EXPORT v6 and standalone D3DBSP v22. --texture selects a local IWI. --texture-preview retains the previous CPU texture preview. Add --data <installation-root> to select local resources.
 - Configure `-DOPENIW_BUILD_WINDOW=OFF` for a CLI-only build. Git/network access is required for pinned build dependencies. Install Python 3 and glslangValidator for local window builds, or supply the generated shader header.

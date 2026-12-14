@@ -63,7 +63,7 @@ bool upload_image(SDL_GPUDevice* gpu,SDL_GPUTexture* dst,const openiw::Texture& 
     bool ok=SDL_SubmitGPUCommandBuffer(cmd);SDL_ReleaseGPUTransferBuffer(gpu,transfer);return ok;
 }
 }
-bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image){
+bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image,const std::map<std::string,openiw::Texture>& materials){
     gpu=device;if(mesh.vertices.empty()||mesh.indices.empty())return false;
     count=static_cast<Uint32>(mesh.indices.size());
     SDL_GPUBufferCreateInfo vb{};vb.usage=SDL_GPU_BUFFERUSAGE_VERTEX;vb.size=static_cast<Uint32>(mesh.vertices.size()*sizeof(openiw::Vertex));
@@ -79,6 +79,25 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     sample.address_mode_u=sample.address_mode_v=sample.address_mode_w=SDL_GPU_SAMPLERADDRESSMODE_REPEAT;
     sampler=SDL_CreateGPUSampler(gpu,&sample);
     if(!albedo||!sampler||!upload_image(gpu,albedo,image))return false;
+    std::map<std::string,SDL_GPUTexture*> uploaded;
+    std::size_t budget=64u*1024u*1024u;
+    for(const auto& [name,source]:materials){
+        if(!source.width||!source.height||source.rgba.size()!=std::size_t(source.width)*source.height*4||source.rgba.size()>budget)continue;
+        tex.width=source.width;tex.height=source.height;
+        auto* texture=SDL_CreateGPUTexture(gpu,&tex);
+        if(!texture)continue;
+        if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);continue;}
+        budget-=source.rgba.size();material_textures.push_back(texture);uploaded.emplace(name,texture);
+    }
+    Uint32 expected=0;
+    for(const auto& range:mesh.ranges){
+        if(range.first!=expected||range.count%3||range.count>count-expected)return false;
+        auto it=uploaded.find(range.material);
+        batches.push_back({range.first,range.count,it==uploaded.end()?albedo:it->second});
+        expected+=range.count;
+    }
+    if(batches.empty())batches.push_back({0,count,albedo});
+    else if(expected!=count)return false;
     openiw::Texture white{1,1,{255,255,255,255}};
     tex.width=tex.height=1;
     ui_white=SDL_CreateGPUTexture(gpu,&tex);
@@ -139,8 +158,12 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     SDL_GPUBufferBinding vb{vertices,0},ib{indices,0};
     SDL_BindGPUGraphicsPipeline(pass,pipeline);SDL_BindGPUVertexBuffers(pass,0,&vb,1);
     SDL_BindGPUIndexBuffer(pass,&ib,SDL_GPU_INDEXELEMENTSIZE_32BIT);
-    SDL_GPUTextureSamplerBinding binding{albedo,sampler};SDL_BindGPUFragmentSamplers(pass,0,&binding,1);
-    SDL_DrawGPUIndexedPrimitives(pass,count,1,0,0,0);SDL_EndGPURenderPass(pass);
+    SDL_GPUTexture* previous=nullptr;
+    for(const auto& batch:batches){
+        if(previous!=batch.texture){SDL_GPUTextureSamplerBinding binding{batch.texture,sampler};SDL_BindGPUFragmentSamplers(pass,0,&binding,1);previous=batch.texture;}
+        SDL_DrawGPUIndexedPrimitives(pass,batch.count,1,batch.first,0,0);
+    }
+    SDL_EndGPURenderPass(pass);
     if(touch_ui){
         color.load_op=SDL_GPU_LOADOP_LOAD;
         auto* ui_pass=SDL_BeginGPURenderPass(cmd,&color,1,&d);
@@ -163,6 +186,8 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
 void HardwareMesh::release(){
     if(!gpu)return;
     if(depth)SDL_ReleaseGPUTexture(gpu,depth);
+    for(auto* tex:material_textures)SDL_ReleaseGPUTexture(gpu,tex);
+    material_textures.clear();batches.clear();
     if(albedo)SDL_ReleaseGPUTexture(gpu,albedo);
     if(ui_white)SDL_ReleaseGPUTexture(gpu,ui_white);
     if(ui_vertices)SDL_ReleaseGPUBuffer(gpu,ui_vertices);

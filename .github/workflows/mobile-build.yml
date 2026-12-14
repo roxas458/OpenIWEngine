@@ -64,7 +64,7 @@ jobs:
           unzip -l platform/android/app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libSDL3.so'
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenIWEngine-0.7.0-android-arm64-debug
+          name: OpenIWEngine-0.8.0-android-arm64-debug
           path: platform/android/app/build/outputs/apk/debug/app-debug.apk
           if-no-files-found: error
   ios:
@@ -85,15 +85,15 @@ jobs:
           APP="$(find build-ios -type d -name OpenIWEngine.app -print -quit)"
           test -n "$APP"
           test -f "$APP/OpenIWEngine"
-          lipo -verify_arch arm64 "$APP/OpenIWEngine"
+          lipo "$APP/OpenIWEngine" -verify_arch arm64
           mkdir -p Payload
           cp -R "$APP" Payload/
           cp LICENSE NOTICE.md THIRD_PARTY.md Payload/OpenIWEngine.app/
           cp build-ios/_deps/sdl3-src/LICENSE.txt Payload/OpenIWEngine.app/SDL3-LICENSE.txt
           cp build-ios/_deps/miniz-src/LICENSE Payload/OpenIWEngine.app/miniz-LICENSE
-          zip -qry OpenIWEngine-0.7.0-unsigned.ipa Payload
+          zip -qry OpenIWEngine-0.8.0-unsigned.ipa Payload
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenIWEngine-0.7.0-ios-arm64-unsigned
-          path: OpenIWEngine-0.7.0-unsigned.ipa
+          name: OpenIWEngine-0.8.0-ios-arm64-unsigned
+          path: OpenIWEngine-0.8.0-unsigned.ipa
           if-no-files-found: error

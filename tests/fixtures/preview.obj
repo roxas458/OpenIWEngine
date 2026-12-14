@@ -1,9 +1,15 @@
-# Original synthetic environmental geometry fixture (not game data)
+# Synthetic geometry, no game data.
 v -1 -1 0
 v 1 -1 0
 v 0 1 0
 v 0 0 1
-f 1 2 3
-f 1 4 2
-f 2 4 3
-f 3 4 1
+vt 0 0
+vt 1 0
+vt .5 1
+vt .5 .5
+usemtl stone
+f 1/1 2/2 3/3
+f 1/1 4/4 2/2
+usemtl wood
+f 2/2 4/4 3/3
+f 3/3 4/4 1/1

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.8.0 — Native FastFile Runtime & Original World Integration
+
+- Bounded streaming FastFile metadata catalog with block sizes, script strings and serialized reference classification.
+- Multi-material static OBJ and XMODEL_EXPORT draw batches with local IWI lookup and texture fallback.
+- Shared VFS mount index, 64 MiB material texture budget and release of CPU copies after GPU initialization.
+- Fix iOS IPA architecture check and bundle identifier build setting.
+- New zone/catalog regression tests and synthetic two-material Vulkan smoke fixture.
+- No raw FastFile payload relocation, XModel/XSurface/GfxWorld reconstruction, or original world loading yet.
+
 ## 0.7.0 — Advanced IW3 Asset Runtime & World Rendering
 
 - Original textured SPIR-V/MSL shaders, UV/normal-aware OBJ, GPU texture sampling.

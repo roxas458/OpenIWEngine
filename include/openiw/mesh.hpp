@@ -5,9 +5,11 @@
 #include <array>
 namespace openiw {
 struct Vertex { float x,y,z,r,g,b; float u{},v{}; };
-struct Mesh { std::vector<Vertex> vertices; std::vector<std::uint32_t> indices; std::string texture_name; };
+struct MeshRange { std::uint32_t first{},count{}; std::string material; };
+struct Mesh { std::vector<Vertex> vertices; std::vector<std::uint32_t> indices; std::string texture_name; std::vector<MeshRange> ranges; };
 Mesh sample_mesh();
 std::optional<Mesh> read_obj(std::istream& in);
+void add_mesh_range(Mesh& mesh,std::uint32_t first,std::string material);
 bool normalize_mesh(Mesh& mesh);
 std::optional<Mesh> read_xmodel_export(std::istream& in);
 std::optional<Mesh> read_iw3_bsp(std::span<const std::uint8_t> bytes);

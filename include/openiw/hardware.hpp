@@ -2,6 +2,7 @@
 #pragma once
 #include "openiw/mesh.hpp"
 #include <SDL3/SDL_gpu.h>
+#include <map>
 struct HardwareMesh {
     SDL_GPUDevice* gpu{};
     SDL_GPUBuffer* vertices{};
@@ -12,8 +13,11 @@ struct HardwareMesh {
     SDL_GPUTexture* ui_white{};
     SDL_GPUBuffer* ui_vertices{};
     SDL_GPUSampler* sampler{};
+    struct Batch{Uint32 first,count;SDL_GPUTexture* texture;};
+    std::vector<Batch> batches;
+    std::vector<SDL_GPUTexture*> material_textures;
     Uint32 width{},height{},count{};
-    bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&, const openiw::Texture&);
+    bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&, const openiw::Texture&,const std::map<std::string,openiw::Texture>&);
     bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f);
     void release();
 };

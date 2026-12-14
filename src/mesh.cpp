@@ -19,6 +19,13 @@ Mesh sample_mesh(){
     m.indices={0,2,3,0,3,1,4,5,7,4,7,6,0,4,6,0,6,2,1,3,7,1,7,5,0,1,5,0,5,4,2,6,7,2,7,3};
     return m;
 }
+void add_mesh_range(Mesh& m,std::uint32_t first,std::string material){
+    const auto count=static_cast<std::uint32_t>(m.indices.size())-first;
+    if(!count)return;
+    if(!m.ranges.empty()&&m.ranges.back().material==material&&m.ranges.back().first+m.ranges.back().count==first)
+        m.ranges.back().count+=count;
+    else m.ranges.push_back({first,count,std::move(material)});
+}
 bool normalize_mesh(Mesh& m){
     if(m.vertices.empty()||m.indices.empty())return false;
     float lo[3]={m.vertices[0].x,m.vertices[0].y,m.vertices[0].z},hi[3]={lo[0],lo[1],lo[2]};
@@ -49,7 +56,7 @@ float light(float x,float y,float z){
 std::optional<Mesh> read_obj(std::istream& in){
     Mesh m; std::vector<std::array<float,3>> positions,normals;std::vector<std::array<float,2>> uv;
     std::map<std::tuple<int,int,int>,std::uint32_t> remap;
-    std::string line;std::size_t total=0;
+    std::string line,current_material;std::size_t total=0;
     while(std::getline(in,line)){
         total+=line.size()+1;if(total>32u*1024u*1024u||line.size()>65536)return std::nullopt;
         std::istringstream row(line);row.imbue(std::locale::classic());std::string tag;row>>tag;
@@ -61,8 +68,8 @@ std::optional<Mesh> read_obj(std::istream& in){
             std::array<float,2> a{};
             if(!(row>>a[0]>>a[1])||!std::isfinite(a[0])||!std::isfinite(a[1])||uv.size()>=250000)return std::nullopt;
             uv.push_back(a);
-        }else if(tag=="usemtl"&&m.texture_name.empty()){
-            row>>m.texture_name;
+        }else if(tag=="usemtl"){
+            row>>current_material;if(m.texture_name.empty())m.texture_name=current_material;
         }else if(tag=="f"){
             std::vector<std::uint32_t> face;std::string token;
             while(row>>token){
@@ -87,7 +94,9 @@ std::optional<Mesh> read_obj(std::istream& in){
                 face.push_back(it->second);
             }
             if(face.size()<3||m.indices.size()+3*(face.size()-2)>1500000)return std::nullopt;
+            const auto first=static_cast<std::uint32_t>(m.indices.size());
             for(std::size_t i=1;i+1<face.size();++i)m.indices.insert(m.indices.end(),{face[0],face[i],face[i+1]});
+            add_mesh_range(m,first,current_material);
         }
     }
     if(in.bad()||!normalize_mesh(m))return std::nullopt;return m;

@@ -29,3 +29,7 @@ The build uses the pinned SDL3 test/testgpu/testgpu_spirv.h and testgpu_metallib
 ## 0.7.0
 
 The current mesh shaders are original project code in shaders/ and src/hardware.cpp. Earlier SDL example shader usage is retained in history. glslangValidator is a build-time tool, not linked to the application. IW3 BSP format research references are recorded in docs/architecture.md; XMODEL_EXPORT layout researched from the pinned OpenAssetTools writer. No upstream source copied into the new parsers.
+
+## 0.8.0
+
+IW3 zone metadata layout and reference categories researched from the pinned OpenAssetTools source files documented in docs/architecture.md. New parsing and rendering code is independently written; upstream authorship and licenses remain unchanged.

@@ -51,6 +51,7 @@ std::optional<Mesh> read_iw3_bsp(Span b){
 }
 std::optional<Mesh> read_xmodel_export(std::istream& in){
     Mesh m;std::vector<std::array<float,3>> pos;std::vector<bool> seen;
+    std::map<int,std::string> materials;
     std::string line;std::size_t total=0;int version=0;bool model=false,faces=false;
     int current=-1,expected=-1,face_count=0,corner=0,material=-1,first_material=-1;
     Vertex v{};bool normal=false,color=false;
@@ -79,13 +80,15 @@ std::optional<Mesh> read_xmodel_export(std::istream& in){
         }else if(tag=="UV"&&faces&&corner&&current>=0){
             int n;if(!(r>>n>>v.u>>v.v)||n!=1||!normal||!color)return std::nullopt;
             m.indices.push_back(static_cast<std::uint32_t>(m.vertices.size()));m.vertices.push_back(v);--corner;current=-1;
+            if(!corner)add_mesh_range(m,static_cast<std::uint32_t>(m.indices.size()-3),std::to_string(material));
         }else if(tag=="MATERIAL"){
             int id;std::string name,type,path;
             if(r>>id>>std::quoted(name)>>std::quoted(type)>>std::quoted(path))
-                if(id==first_material)m.texture_name=path;
+                {materials[id]=path;if(id==first_material)m.texture_name=path;}
         }
     }
     if(in.bad()||!model||version!=6||expected<1||face_count!=expected||corner||current!=-1||!normalize_mesh(m))return std::nullopt;
+    for(auto& range:m.ranges){auto id=std::stoi(range.material);auto it=materials.find(id);range.material=it==materials.end()?std::string{}:it->second;}
     return m;
 }
 }

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/formats.hpp"
+#include "openiw/zone.hpp"
 #include <iostream>
 #include <fstream>
 #include <array>
@@ -7,6 +8,16 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="zone"){
+        auto zone=openiw::inspect_zone_file(argv[2]);
+        if(!zone){std::cerr<<"Unsupported or incomplete IW3 zone metadata\n";return 1;}
+        std::cout<<"Declared size: "<<zone->declared_size<<"\nScript strings: "<<zone->script_strings<<"\nAssets: "<<zone->assets.size()<<"\n";
+        std::array<unsigned,33> histogram{};
+        for(const auto& item:zone->assets)++histogram[item.type];
+        for(unsigned i=0;i<histogram.size();++i)if(histogram[i])std::cout<<"type "<<i<<": "<<histogram[i]<<'\n';
+        std::cout<<"XModel: "<<histogram[3]<<" | Material: "<<histogram[4]<<" | Image: "<<histogram[6]<<" | GfxWorld: "<<histogram[16]<<'\n';
+        std::cout<<"Metadata only; asset payloads not resolved\n";return 0;
+    }
     if (argc == 3 && std::string_view(argv[1]) == "fastfile") {
         std::ifstream in(argv[2], std::ios::binary);
         openiw::Bytes bytes(65548);
@@ -33,6 +44,6 @@ int main(int argc, char** argv) {
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }
-    std::cerr << "Usage: openiw-resources fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
+    std::cerr << "Usage: openiw-resources zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
     return 2;
 }
