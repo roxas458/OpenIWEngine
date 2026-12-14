@@ -11,3 +11,5 @@ openiw-window --vulkan --model /path/to/prop.obj
 On iOS select Metal, on Android use the separate asset-import activity for an OBJ file. On iOS place the OBJ in Documents/game-data/main before restarting the app. A model preview needs a working GPU backend; the CPU fallback does not render OBJ models. No original game models are distributed or included in test fixtures. Device and original resource compatibility are unverified.
 
 Left touch zone is a logical (not drawn) orbit joystick. Drag on the right to rotate. Desktop mouse drag rotates and wheel zooms.
+
+Linux CI additionally runs --gpu-smoke against a synthetic OBJ under Xvfb with Mesa's software Vulkan implementation, without silently falling back to the CPU preview. This is a pipeline execution check, not a physical GPU performance test.
