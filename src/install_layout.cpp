@@ -4,13 +4,13 @@
 
 namespace openiw {
 namespace {
-bool is_directory(const std::filesystem::path& path) {
+bool directory_exists(const std::filesystem::path& path) {
     std::error_code ec;
     return std::filesystem::is_directory(path, ec) && !ec;
 }
 }
 InstallLayout inspect_installation(const std::filesystem::path& root) {
-    if (root.empty() || !is_directory(root)) return {};
-    return {true, is_directory(root / "main"), is_directory(root / "zone")};
+    if (root.empty() || !directory_exists(root)) return {};
+    return {true, directory_exists(root / "main"), directory_exists(root / "zone")};
 }
 }
