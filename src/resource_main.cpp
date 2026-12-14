@@ -9,6 +9,12 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="zone-world"){
+        auto result=openiw::read_inline_world_fastfile(argv[2]);
+        std::cout<<result.diagnostic<<'\n';
+        if(!result.scene)return 1;
+        std::cout<<"Vertices: "<<result.scene->mesh.vertices.size()<<" | indices: "<<result.scene->mesh.indices.size()<<'\n';return 0;
+    }
     if(argc==3&&std::string_view(argv[1])=="scene"){
         auto scene=openiw::read_resolved_scene_file(argv[2]);
         if(!scene){std::cerr<<"Invalid resolved scene container\n";return 1;}
@@ -63,6 +69,6 @@ int main(int argc, char** argv) {
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }
-    std::cerr << "Usage: openiw-resources scene <file.oiws> | zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
+    std::cerr << "Usage: openiw-resources zone-world <file.ff> | scene <file.oiws> | zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
     return 2;
 }

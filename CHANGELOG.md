@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.12.0 — Retail FastFile Compatibility & Native World Reconstruction
+
+- Chunked bounded FastFile inflation and experimental restricted inline GfxWorld traversal.
+- Reconstruct selected logical blocks, patch nested simple material/image and lightmap references.
+- Discover surface, instance and lightmap arrays from an already resolved PC32 GfxWorld root.
+- Expand inline skeleton metadata and add pose interpolation; no XAnimParts decoder or skinning.
+- Compact GPU indices where supported by geometry range.
+- Add synthetic world regression fixtures and diagnostic commands. Manual-only builds; no retail validation or compilation performed.
+
 ## 0.11.0 — Advanced Native Asset Deserialization & World Assembly
 
 - Resolved skeleton and base-pose metadata; limited inline XModel root-bone support.

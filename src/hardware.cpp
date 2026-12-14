@@ -67,9 +67,18 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     gpu=device;if(mesh.vertices.empty()||mesh.indices.empty())return false;
     count=static_cast<Uint32>(mesh.indices.size());
     SDL_GPUBufferCreateInfo vb{};vb.usage=SDL_GPU_BUFFERUSAGE_VERTEX;vb.size=static_cast<Uint32>(mesh.vertices.size()*sizeof(openiw::Vertex));
-    SDL_GPUBufferCreateInfo ib{};ib.usage=SDL_GPU_BUFFERUSAGE_INDEX;ib.size=count*sizeof(std::uint32_t);
+    if(*std::max_element(mesh.indices.begin(),mesh.indices.end())>=mesh.vertices.size())return false;
+    std::vector<std::uint16_t> compact;
+    index_size=SDL_GPU_INDEXELEMENTSIZE_32BIT;
+    const void* index_data=mesh.indices.data();
+    if(*std::max_element(mesh.indices.begin(),mesh.indices.end())<=65535u){
+        compact.assign(mesh.indices.begin(),mesh.indices.end());
+        index_size=SDL_GPU_INDEXELEMENTSIZE_16BIT;index_data=compact.data();
+    }
+    SDL_GPUBufferCreateInfo ib{};ib.usage=SDL_GPU_BUFFERUSAGE_INDEX;
+    ib.size=count*(compact.empty()?sizeof(std::uint32_t):sizeof(std::uint16_t));
     vertices=SDL_CreateGPUBuffer(gpu,&vb);indices=SDL_CreateGPUBuffer(gpu,&ib);
-    if(!vertices||!indices||!upload(gpu,vertices,mesh.vertices.data(),vb.size)||!upload(gpu,indices,mesh.indices.data(),ib.size))return false;
+    if(!vertices||!indices||!upload(gpu,vertices,mesh.vertices.data(),vb.size)||!upload(gpu,indices,index_data,ib.size))return false;
     if(!image.width||!image.height||image.rgba.size()!=std::size_t(image.width)*image.height*4)return false;
     SDL_GPUTextureCreateInfo tex{};tex.type=SDL_GPU_TEXTURETYPE_2D;tex.format=SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM;
     tex.usage=SDL_GPU_TEXTUREUSAGE_SAMPLER;tex.width=image.width;tex.height=image.height;tex.layer_count_or_depth=1;
@@ -176,7 +185,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     if(!pass){SDL_SubmitGPUCommandBuffer(cmd);return false;}
     SDL_GPUBufferBinding vb{vertices,0},ib{indices,0};
     SDL_BindGPUGraphicsPipeline(pass,pipeline);SDL_BindGPUVertexBuffers(pass,0,&vb,1);
-    SDL_BindGPUIndexBuffer(pass,&ib,SDL_GPU_INDEXELEMENTSIZE_32BIT);
+    SDL_BindGPUIndexBuffer(pass,&ib,index_size);
     SDL_GPUTexture* previous=nullptr;SDL_GPUTexture* previous_light=nullptr;
     for(const auto& batch:batches){
         if(previous!=batch.texture||previous_light!=batch.light){SDL_GPUTextureSamplerBinding bindings[2]={{batch.texture,sampler},{batch.light,light_sampler}};SDL_BindGPUFragmentSamplers(pass,0,bindings,2);previous=batch.texture;previous_light=batch.light;}

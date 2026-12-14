@@ -2,20 +2,21 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.11.0-blue)
+![Version](https://img.shields.io/badge/version-0.12.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.11.0
+## Version 0.12.0
 
-- Resolved XModel bone IDs, parent relationships and base-pose metadata; experimental direct inline model subset expanded to one root bone.
-- Resolved Material/GfxImage color-map dependency lookup and static scene assembly.
-- Project-specific OIWS scene reader for already reconstructed blocks; not a retail FastFile loader.
-- Vulkan/Metal dual texture sampling for albedo and primary lightmap, with white fallback and shared GPU budget.
-- Manual-only CI; source changes and synthetic tests have not been compiled or run.
+- Bounded chunked FastFile decompression and restricted direct inline GfxWorld reconstruction, with nested simple Material/GfxImage and primary lightmap references.
+- Logical scratch-block reconstruction and checked pointer patching; automatic discovery of surface/instance/lightmap references from a resolved PC32 root.
+- Expanded inline XModel skeleton metadata, plus independent quaternion/translation pose interpolation (not original XAnimParts playback).
+- Compact 16-bit GPU index buffers when possible on Vulkan/Metal.
+- New synthetic world/asset/animation regression fixtures and explicit failure diagnostics.
+- Manual-only CI; retail files, GPU behavior and compilation of this revision are unverified. Full retail world traversal and animation/skinning are not implemented.
 
 ## Build the native foundation
 
@@ -32,6 +33,7 @@ The executable is named `openiw-inspect`. Run with a local installation director
 ## Native prototypes
 
 - `openiw-resources iwd <file.iwd> [virtual-path]` lists or reads local archive entries and attempts supported IWI decoding.
+- `openiw-resources zone-world <file.ff>` attempts restricted direct inline GfxWorld reconstruction.
 - `openiw-resources scene <file.oiws>` reads an explicitly reconstructed scene container.
 - `openiw-resources zone-model <file.ff>` attempts the strictly limited direct inline XModel decoder.
 - `openiw-resources zone-prefix <file.ff>` attempts leading inline RawFile deserialization and stops at the first unsupported record.
@@ -79,4 +81,4 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.11.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.12.0 is unverified until manually compiled and tested.

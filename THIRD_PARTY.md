@@ -45,3 +45,7 @@ PC IW3 layout facts and serialized traversal order were researched from the pinn
 ## 0.11.0
 
 Resolved asset layout research uses the pinned OpenAssetTools IW3_Assets.h and XModel zone schema. The new scene container, parsers and dual-sampler shaders are project code. Upstream attribution remains intact.
+
+## 0.12.0
+
+Restricted world, material and image traversal researched from the pinned OpenAssetTools schemas and PC32 layout. No third-party commit history, notices or license terms changed. Synthetic fixtures contain no game data.

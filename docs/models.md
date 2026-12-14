@@ -33,3 +33,7 @@ The experimental native-geometry preview accepts already-resolved IW3 binary ver
 ## 0.11.0 scene preview
 
 `openiw-window --scene <local.oiws> --data <installation-root>` assembles a scene from already reconstructed logical blocks. Optional `--lightmap <local.iwi>` overrides the primary lightmap for all draw ranges for diagnostics. The OIWS format is project-specific, not supplied by the game. It requires external reconstruction of the blocks and the scene references; no general exporter from retail FastFile is implemented. See docs/resolved-scene.md. Original textures are resolved by local IWI names where available. Skinning, secondary lightmaps, original material state and full world traversal remain unsupported.
+
+## 0.12.0
+
+`openiw-resources zone-world <local.ff>` attempts the restricted direct world loader and prints its diagnostic. `openiw-window --zone-world <local.ff> --data <installation-root>` attempts preview without OIWS or OBJ when supported. The first unhandled top-level asset or unsupported nested field stops the loader. Do not interpret success on the synthetic test layout as proof of retail compatibility. Full original world placement, technique sets, XAnimParts, skinning, and embedded texture pixels remain unsupported. The primary lightmap path uses local IWI lookup and a white fallback. OIWS remains available as a separate diagnostic path.

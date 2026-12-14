@@ -15,6 +15,7 @@ public:
     explicit ZoneArena(std::array<std::uint32_t,9> sizes,std::size_t budget=128u*1024u*1024u):sizes_(sizes),budget_(budget){}
     std::optional<ZoneAddress> append(unsigned block,std::size_t alignment,std::span<const std::uint8_t> bytes);
     std::optional<std::span<const std::uint8_t>> resolve(std::uint32_t serialized,std::size_t length) const;
+    bool patch_word(ZoneAddress address,std::size_t relative,std::uint32_t value);
     bool alias(std::uint32_t from,std::uint32_t to);
     [[nodiscard]] ZoneBlocks views() const;
     static std::uint32_t encode(ZoneAddress address);
@@ -39,6 +40,12 @@ struct SceneSpec {
 };
 struct NativeScene { Mesh mesh; std::vector<LightmapNames> lightmaps; };
 std::optional<NativeScene> assemble_resolved_scene(const ZoneArena&,const SceneSpec&);
+// Experimental PC32 layout-based discovery from an already reconstructed root.
+std::optional<NativeScene> assemble_resolved_world(const ZoneArena&,std::uint32_t world);
+struct WorldReadResult { std::optional<NativeScene> scene; std::string diagnostic; };
+WorldReadResult read_inline_world_zone(std::span<const std::uint8_t> zone);
+WorldReadResult read_inline_world_fastfile(const std::filesystem::path& file);
+std::optional<Bytes> read_fastfile_stream(const std::filesystem::path& file,std::size_t limit=128u*1024u*1024u);
 std::optional<NativeScene> read_resolved_scene_file(const std::filesystem::path& file);
 std::optional<NativeModel> read_inline_xmodel_fastfile(const std::filesystem::path& file);
 std::optional<NativeModel> read_inline_xmodel_zone(std::span<const std::uint8_t> zone);

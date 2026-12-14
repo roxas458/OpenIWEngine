@@ -84,6 +84,12 @@ std::optional<NativeScene> assemble_resolved_scene(const ZoneArena& arena,const 
     if(!normalize_mesh(*mesh))return std::nullopt;
     return NativeScene{std::move(*mesh),std::move(*maps)};
 }
+std::optional<NativeScene> assemble_resolved_world(const ZoneArena& arena,std::uint32_t root){
+    // PC32 GfxWorld fields: lightmaps at 264, DPVS static at 580.
+    auto h=arena.resolve(root,684);if(!h)return std::nullopt;
+    SceneSpec s{root,u32(*h,660),u32(*h,668),u32(*h,580),u32(*h,268),u32(*h,264)};
+    return assemble_resolved_scene(arena,s);
+}
 std::optional<NativeScene> read_resolved_scene_file(const std::filesystem::path& file){
     // Project-specific OIWS container: explicitly reconstructed blocks, never a retail FastFile.
     std::error_code ec;auto size=std::filesystem::file_size(file,ec);
