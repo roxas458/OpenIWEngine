@@ -28,3 +28,7 @@ The shared application links the native core, SDL3 and miniz. Android uses SDLAc
 ## 0.5.0 preview and resource runtime
 
 IWD is now file-backed (512 MiB per archive, 128 mounts, 64 MiB per asset); entries are indexed, archive size/timestamp and entry names rechecked on read. IWI v6 supports BGRA8 and DXT1/3/5 for 2D textures with validated mip lengths; only the highest-resolution mip is decoded. The CPU ray-cast cube uses a neutral generated checker or a supported local image. SDL GPU uploads the composed RGBA frame to a reusable texture and blits it to Vulkan/Metal; this is not GPU mesh rendering. The original model loader will require independently documented vertex/index layout, material references and zone relocation parsing. FastFile prefix inspection is limited to 4 KiB decompressed from at most 64 KiB input. It does not validate or parse a complete zone. Mobile import is a file-copy workflow, not a full game import or verified game compatibility.
+
+## 0.6.0 hardware mesh path
+
+Static geometry is normalized to a bounded unit-scale preview, uploaded once into vertex/index GPU buffers, and rendered with a depth target recreated on resize. The matrix is passed as a vertex uniform. SDL sample shaders render vertex colors, with a texture-derived tint only. OBJ parsing is a conversion bridge for upstream XModel exporters, not a native XModel loader. Bounded FastFile inflation validates a complete zlib stream but does not parse game-specific zone data. No original models or GPU device tests are included in CI.

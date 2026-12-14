@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.5.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.6.0 LANGUAGES C CXX)
 
 include(CTest)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -14,7 +14,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.git GIT_TAG 293d4db1b7d0ffee9756d035b9ac6f7431ef8492)
 FetchContent_MakeAvailable(miniz)
-add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp)
+add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp)
 target_include_directories(openiw_core PUBLIC include)
 target_compile_features(openiw_core PUBLIC cxx_std_20)
 target_link_libraries(openiw_core PRIVATE miniz)
@@ -43,6 +43,9 @@ if(BUILD_TESTING)
     add_executable(openiw_preview_test tests/preview_test.cpp)
     target_link_libraries(openiw_preview_test PRIVATE openiw_core miniz)
     add_test(NAME preview COMMAND openiw_preview_test)
+    add_executable(openiw_mesh_test tests/mesh_test.cpp)
+    target_link_libraries(openiw_mesh_test PRIVATE openiw_core miniz)
+    add_test(NAME mesh COMMAND openiw_mesh_test)
 endif()
 
 include(cmake/OpenAssetTools.cmake)
@@ -79,8 +82,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 5
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.5.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 6
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.6.0
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
         target_link_libraries(openiw-window PRIVATE SDL3::SDL3-static)
@@ -90,6 +93,8 @@ if(OPENIW_BUILD_WINDOW)
         install(TARGETS openiw-window RUNTIME DESTINATION .)
         install(FILES "${sdl3_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME SDL3-LICENSE.txt)
     endif()
+    target_sources(openiw-window PRIVATE src/hardware.cpp)
+    target_include_directories(openiw-window PRIVATE "${sdl3_SOURCE_DIR}/test")
     target_compile_features(openiw-window PRIVATE cxx_std_20)
     target_link_libraries(openiw-window PRIVATE openiw_core)
     if(BUILD_TESTING)

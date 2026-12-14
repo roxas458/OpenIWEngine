@@ -21,3 +21,7 @@ KisakCOD is not imported: upstream access returned HTTP 451 with a DMCA block. N
 - Format research: OpenAssetTools pinned revision, src/ObjImage/Image/IwiTypes.h and IwiLoader.cpp; src/ZoneCommon/Game/IW3/ZoneConstantsIW3.h. Original byte-wise implementation limited to the documented fields and subset; no upstream code history rewritten.
 
 CI packages include the project license and upstream license files. Corresponding source and build instructions are available through this repository and the pinned dependency revisions.
+
+## GPU shaders
+
+The build uses the pinned SDL3 test/testgpu/testgpu_spirv.h and testgpu_metallib.h shaders directly from SDL's dependency checkout. The corresponding upstream cube.glsl, cube.metal and license are retained at that revision. These shaders implement vertex-color rendering, not game material shaders.

@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.6.0 — Native Hardware Rendering & Original Model Integration
+
+- SDL GPU indexed mesh rendering, upstream SDL sample shaders, depth buffer and orbit projection.
+- Static OBJ model import for externally converted XModel geometry; material tint prototype.
+- Bounded complete zlib FastFile stream API; no direct XModel or zone parser.
+- Touch orbit control, OBJ mobile import and new synthetic regression tests.
+- Cancel superseded builds on the same branch.
+
 ## 0.5.0 — Advanced Cross-Platform Rendering & Resource Runtime
 
 - File-backed IWD mounts, bounded reads, DXT1/3/5 and mip-aware IWI decode.

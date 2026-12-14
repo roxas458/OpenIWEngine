@@ -1,4 +1,7 @@
 name: Native build
+concurrency:
+  group: native-${{ github.ref }}
+  cancel-in-progress: true
 on:
   push:
   workflow_dispatch:
@@ -33,6 +36,6 @@ jobs:
         run: cmake --install build --config Release --prefix package
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenIWEngine-0.5.0-${{ matrix.os }}-x64
+          name: OpenIWEngine-0.6.0-${{ matrix.os }}-x64
           path: package/
           if-no-files-found: error

@@ -1,0 +1,13 @@
+# Static model preview
+
+OpenIWEngine 0.6.0 implements an indexed SDL GPU mesh renderer (Vulkan or Metal) with depth testing and orbit projection. Shader binaries are the pinned SDL3 test cube shaders. The default mesh is synthetic; an imported OBJ uses only positions and face indices, with fan triangulation for convex polygons. Normals, UVs, animation, materials and original XModel binary structures are not parsed. The preview uses a vertex tint derived from an available supported IWI texture, not the original model material mapping.
+
+OpenAssetTools independently supports exporting IW3 XModel to OBJ. Using a locally obtained game installation and the documented upstream Unlinker, export a static environmental prop to OBJ (see upstream model-format documentation). Select the local OBJ:
+
+```sh
+openiw-window --vulkan --model /path/to/prop.obj
+```
+
+On iOS select Metal, on Android use the separate asset-import activity for an OBJ file. On iOS place the OBJ in Documents/game-data/main before restarting the app. A model preview needs a working GPU backend; the CPU fallback does not render OBJ models. No original game models are distributed or included in test fixtures. Device and original resource compatibility are unverified.
+
+Left touch zone is a logical (not drawn) orbit joystick. Drag on the right to rotate. Desktop mouse drag rotates and wheel zooms.
