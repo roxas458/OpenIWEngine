@@ -4,6 +4,9 @@ concurrency:
   cancel-in-progress: true
 on:
   workflow_dispatch:
+  push:
+    branches: ['validation/0.17.0-once']
+    paths: ['.github/workflows/mobile-build.yml']
 
 permissions:
   contents: read
