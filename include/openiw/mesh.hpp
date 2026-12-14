@@ -8,6 +8,8 @@ struct Vertex { float x,y,z,r,g,b; float u{},v{}; float light_u{},light_v{}; };
 struct MeshRange { std::uint32_t first{},count{}; std::string material; std::uint8_t lightmap{255}; };
 struct Mesh { std::vector<Vertex> vertices; std::vector<std::uint32_t> indices; std::string texture_name; std::vector<MeshRange> ranges; };
 Mesh sample_mesh();
+// Validate the full indexed draw contract before allocating graphics resources.
+bool validate_mesh(const Mesh& mesh);
 std::optional<Mesh> read_obj(std::istream& in);
 void add_mesh_range(Mesh& mesh,std::uint32_t first,std::string material);
 struct PreviewTransform {

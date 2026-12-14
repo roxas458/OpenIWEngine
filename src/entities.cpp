@@ -39,11 +39,12 @@ std::optional<std::vector<SceneEntity>> parse_scene_entities(std::string_view te
         r.skip();if(r.p==text.size())return result;
         if(text[r.p++]!='{'||result.size()>=16384)return std::nullopt;
         SceneEntity e;e.id=static_cast<std::uint32_t>(result.size()+1);
+        unsigned pairs=0;
         for(;;){
             r.skip();if(r.p==text.size())return std::nullopt;
             if(text[r.p]=='}'){++r.p;break;}
             auto k=r.quoted(),v=r.quoted();
-            if(!k||!v||k->empty()||e.properties.size()>=128)return std::nullopt;
+            if(!k||!v||k->empty()||++pairs>128||e.properties.contains(*k))return std::nullopt;
             e.properties.insert_or_assign(std::move(*k),std::move(*v));
         }
         result.push_back(std::move(e));
@@ -67,7 +68,7 @@ std::vector<SceneStart> scene_starts(std::span<const SceneEntity> entities){
         if(!std::all_of(p.origin.begin(),p.origin.end(),[](float v){return std::isfinite(v)&&std::abs(v)<=1e8f;}))continue;
         if(auto a=e.properties.find("angle");a!=e.properties.end()){
             std::istringstream angle(a->second);angle.imbue(std::locale::classic());float v{};
-            if(angle>>v&&std::isfinite(v))p.yaw=std::remainder(v,360.f);
+            if(angle>>v&&std::isfinite(v)){angle>>std::ws;if(angle.eof())p.yaw=std::remainder(v,360.f);}
         }
         result.push_back(p);
     }return result;
@@ -82,6 +83,13 @@ void attach_scene_entities(NativeScene& scene,std::vector<SceneEntity> entities,
         return !std::all_of(s.origin.begin(),s.origin.end(),[](float v){return std::isfinite(v)&&std::abs(v)<=2.f;});
     });
     scene.entities=std::move(entities);
+}
+std::optional<std::vector<SceneEntity>> read_clipmap_entities(const ZoneArena& arena,std::uint32_t ptr){
+    auto h=arena.resolve(ptr,168);
+    if(!h)return std::nullopt;
+    auto ref=u32(*h,164);
+    if(!ref)return std::vector<SceneEntity>{};
+    return read_resolved_map_entities(arena,ref);
 }
 std::optional<Mesh> read_resolved_clip_triangles(const ZoneArena& arena,std::uint32_t ptr){
     // PC32 clipMap leading fields; explicit resolved reference only. Brushes are not decoded.

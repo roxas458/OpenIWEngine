@@ -20,5 +20,9 @@ int main(){
     Bytes h(104);put(h,88,3);put(h,92,store(verts));put(h,96,1);put(h,100,store(Bytes{0,0,1,0,2,0}));
     auto mesh=read_resolved_clip_triangles(arena,store(h));if(!mesh||mesh->indices.size()!=3)return 5;
     put(h,100,store(Bytes{0,0,1,0,3,0}));if(read_resolved_clip_triangles(arena,store(h)))return 6;
+    if(parse_scene_entities("{ \"key\" \"a\" \"key\" \"b\" }"))return 7;
+    h.resize(168);put(h,164,store(ent));
+    auto linked=read_clipmap_entities(arena,store(h));
+    if(!linked||linked->size()!=2)return 8;
     return 0;
 }

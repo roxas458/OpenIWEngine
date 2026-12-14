@@ -39,8 +39,22 @@ bool PreviewTransform::apply_to(Mesh& mesh)const{
     for(auto& v:mesh.vertices){auto p=apply({v.x,v.y,v.z});v.x=p[0];v.y=p[1];v.z=p[2];}
     return true;
 }
+bool validate_mesh(const Mesh& m){
+    if(m.vertices.empty()||m.vertices.size()>500000||m.indices.empty()||m.indices.size()>1500000||m.indices.size()%3)return false;
+    for(const auto& v:m.vertices){
+        for(float x:{v.x,v.y,v.z,v.r,v.g,v.b,v.u,v.v,v.light_u,v.light_v})
+            if(!std::isfinite(x))return false;
+    }
+    for(auto i:m.indices)if(i>=m.vertices.size())return false;
+    std::size_t next=0;
+    for(const auto& r:m.ranges){
+        if(r.first!=next||!r.count||r.count%3||r.count>m.indices.size()-next)return false;
+        next+=r.count;
+    }
+    return m.ranges.empty()||next==m.indices.size();
+}
 bool normalize_mesh(Mesh& m,PreviewTransform* transform){
-    if(m.vertices.empty()||m.indices.empty())return false;
+    if(!validate_mesh(m))return false;
     float lo[3]={m.vertices[0].x,m.vertices[0].y,m.vertices[0].z},hi[3]={lo[0],lo[1],lo[2]};
     for(auto& v:m.vertices){
         float a[3]={v.x,v.y,v.z};

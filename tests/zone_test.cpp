@@ -32,7 +32,7 @@ int main(){
     map.resize(88);put(map,76,0xffffffffu);put(map,80,0xffffffffu);put(map,84,static_cast<std::uint32_t>(entities.size()+1));
     map.insert(map.end(),{'m',0});map.insert(map.end(),entities.begin(),entities.end());map.push_back(0);
     auto prefix=openiw::deserialize_zone_prefix(map);
-    if(!prefix||prefix->next_asset!=1||prefix->next_offset!=map.size()||prefix->map_entities!=entities)return 7;
+    if(!prefix||prefix->next_asset!=1||prefix->next_offset!=map.size()||!prefix->has_map_entities||prefix->map_entities!=entities)return 7;
     map.pop_back();if(openiw::deserialize_zone_prefix(map))return 8;
     return 0;
 }

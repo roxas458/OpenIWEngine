@@ -35,7 +35,7 @@ std::optional<ZoneCatalog> read_zone_catalog(std::span<const std::uint8_t> b){
         auto ref=decode_zone_ref(word(b,table+4*i),out.block_sizes);
         if(!ref||ref->kind==ZoneRefKind::insert)return std::nullopt;
         if(ref->kind==ZoneRefKind::inline_data){
-            auto tail=b.subspan(pos);
+            auto tail=b.subspan(pos,std::min<std::size_t>(b.size()-pos,65536));
             auto end=std::find(tail.begin(),tail.end(),0);
             if(end==tail.end()||std::size_t(end-tail.begin())>65535)return std::nullopt;
             pos+=std::size_t(end-tail.begin())+1;
@@ -112,7 +112,8 @@ std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uin
         const auto stored=std::size_t(length)+(map?0u:1u);
         if(stored>bytes.size()-pos||!stored||bytes[pos+stored-1]!=0)return std::nullopt;
         if(map){
-            if(!out.map_entities.empty())return std::nullopt;
+            if(out.has_map_entities)return std::nullopt;
+            out.has_map_entities=true;
             out.map_entities.assign(reinterpret_cast<const char*>(bytes.data()+pos),stored-1);
         }
         pos+=stored;

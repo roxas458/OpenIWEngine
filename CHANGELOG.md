@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.16.0 — Retail Compatibility & Native Runtime Stabilization
+
+- Validate indexed geometry, material ranges and finite attributes before GPU allocation; select a supported depth texture format.
+- Bound script-string scan, reject duplicate MapEnts records and duplicate entity keys; add opt-in resolved clipMap MapEnts link reader.
+- Clamp preview movement inputs and accumulated simulation time; validate pose-key topology across the entire clip.
+- Add local scene-selection dialog, recognizable Android import filenames, optional audio volume and bounded SDL log file.
+- Add staged FastFile audit command, negative test fixtures and manual-CI test reports.
+- No compilation, device tests, original asset compatibility tests or benchmark results; automatic builds remain disabled.
+
 ## 0.15.0 — Native World Runtime & Entity Integration
 
 - Shared scene normalization, resolved collision geometry and generic start metadata; OIWS v2 backward-compatible reader.

@@ -1,0 +1,26 @@
+# 0.16.0 manual validation checkpoint
+
+## Current state
+
+The last reported successful complete build is 0.8.0. Versions 0.9.0–0.16.0 have accumulated uncompiled source changes. The current review is static, not evidence that the project compiles. Do not mark a feature as working until its build and relevant runtime checks pass.
+
+## 1. Compile and run the synthetic suite
+
+Open GitHub Actions, choose **Native build**, select main and Run workflow. It runs Windows/Linux compilation and CTest, plus Mesa software Vulkan smoke tests on Linux. Download the test report even if the run fails. Fix the earliest real error before adding features. Run **Mobile build** manually for Android/iOS after the native code is stable. Android APK and unsigned iOS IPA must be installed and tested separately; a successful compile is not a hardware test. iOS requires signing.
+
+## 2. Verify neutral preview behavior
+
+Use the generated navigation test room, ordinary static preview and synthetic material fixture. Check depth targets, resizing, input, camera restart, application suspension, local WAV playback and scene selection. No original data is necessary. Save the optional runtime log to a new .log path.
+
+## 3. Private retail compatibility diagnostics
+
+Use only legally obtained local files as read-only inputs. Run openiw-resources zone-audit on a local FastFile and save its console output. A failure at a stage is useful evidence of missing format support. It is not a reason to bypass file restrictions or pretend that the fallback preview is a real level. No original assets, binary game code, or extracted private resources should be uploaded to the repository.
+
+## Exit criteria
+
+- Native builds and all synthetic tests pass.
+- Android and iOS build/package checks pass, and on-device preview behavior is recorded.
+- Any first retail asset test has a reproducible diagnostic and explicitly reports supported/unsupported stages.
+- Original world playback is not declared complete until actual files are validated.
+
+Current checkpoint: **not executed**.

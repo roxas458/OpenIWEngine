@@ -5,6 +5,7 @@
 #include <array>
 class PreviewAudio {
     SDL_AudioStream* stream_{};
+    float volume_{1.f};
 public:
     PreviewAudio()=default;
     ~PreviewAudio(){stop();}
@@ -14,5 +15,6 @@ public:
     void pause(bool);
     // Preview-only distance gain from a fixed scene-center sound source.
     void listener(std::array<float,3> position);
+    void volume(float gain);
     void stop();
 };

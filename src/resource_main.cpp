@@ -10,6 +10,22 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="zone-audit"){
+        auto zone=openiw::read_fastfile_stream(argv[2]);
+        if(!zone){std::cout<<"stage=inflate status=unsupported_or_invalid\n";return 1;}
+        std::cout<<"stage=inflate status=ok bytes="<<zone->size()<<'\n';
+        auto catalog=openiw::read_zone_catalog(*zone);
+        if(!catalog){std::cout<<"stage=catalog status=invalid\n";return 1;}
+        std::cout<<"stage=catalog status=ok assets="<<catalog->assets.size()<<'\n';
+        auto prefix=openiw::deserialize_zone_prefix(*zone);
+        if(!prefix){std::cout<<"stage=prefix status=invalid\n";return 1;}
+        std::cout<<"stage=prefix decoded="<<prefix->next_asset<<" of "<<catalog->assets.size()<<'\n';
+        auto world=openiw::read_inline_world_zone(*zone);
+        std::cout<<"stage=world status="<<(world.scene?"ok":"unsupported_or_invalid")<<" detail="<<world.diagnostic<<'\n';
+        if(!world.scene)return 1;
+        std::cout<<"stage=mesh status="<<(openiw::validate_mesh(world.scene->mesh)?"ok":"invalid")<<'\n';
+        return openiw::validate_mesh(world.scene->mesh)?0:1;
+    }
     if(argc==3&&std::string_view(argv[1])=="entities"){
         std::error_code ec;auto size=std::filesystem::file_size(argv[2],ec);
         if(ec||size>4u*1024u*1024u)return 1;
@@ -81,6 +97,6 @@ int main(int argc, char** argv) {
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }
-    std::cerr << "Usage: openiw-resources entities <file.ents> | zone-world <file.ff> | scene <file.oiws> | zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
+    std::cerr << "Usage: openiw-resources zone-audit <file.ff> | entities <file.ents> | zone-world <file.ff> | scene <file.oiws> | zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
     return 2;
 }

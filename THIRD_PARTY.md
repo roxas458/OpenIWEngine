@@ -62,3 +62,7 @@ The new preview controller uses the existing pinned Bullet Collision/LinearMath 
 ## 0.15.0
 
 MapEnts prefix and resolved clipMap metadata facts were researched from the pinned OpenAssetTools schema and IW3 headers. No upstream notices or dependency versions were changed. Tests use synthetic data only.
+
+## 0.16.0
+
+No dependency version or licensing change. The optional resolved clipMap MapEnts reference follows the PC32 layout in the pinned OpenAssetTools IW3_Assets.h. SDL3 graphics format and message-box APIs follow the already pinned SDL 3.2.10 headers.

@@ -10,6 +10,7 @@ struct HardwareMesh {
     SDL_GPUBuffer* indices{};
     SDL_GPUGraphicsPipeline* pipeline{};
     SDL_GPUTexture* depth{};
+    SDL_GPUTextureFormat depth_format{SDL_GPU_TEXTUREFORMAT_D16_UNORM};
     SDL_GPUTexture* albedo{};
     SDL_GPUTexture* ui_white{};
     SDL_GPUBuffer* ui_vertices{};

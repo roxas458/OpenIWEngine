@@ -45,7 +45,7 @@ jobs:
       - name: Compile
         run: cmake --build build --config Release --parallel 2
       - name: Test
-        run: ctest --test-dir build -C Release --output-on-failure
+        run: ctest --test-dir build -C Release --output-on-failure --output-log ctest-report.txt
       - name: Vulkan mesh smoke (Mesa software Vulkan)
         if: runner.os == 'Linux'
         run: |
@@ -53,10 +53,27 @@ jobs:
           test -n "$ICD"
           python3 tools/synthetic-materials.py build/test-data
           VK_ICD_FILENAMES="$ICD" SDL_VIDEODRIVER=x11 xvfb-run -a ./build/openiw-window --gpu-smoke --touch-ui --data build/test-data --model tests/fixtures/preview.obj
+      - name: Navigation demo GPU smoke (Mesa software Vulkan)
+        if: runner.os == 'Linux'
+        run: |
+          ICD=$(find /usr/share/vulkan/icd.d -name 'lvp_icd*.json' -print -quit)
+          test -n "$ICD"
+          VK_ICD_FILENAMES="$ICD" SDL_VIDEODRIVER=x11 xvfb-run -a ./build/openiw-window --gpu-smoke --navigation-demo --log navigation-smoke.log
+      - name: Upload diagnostics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: diagnostics-${{ matrix.os }}
+          path: |
+            ctest-report.txt
+            navigation-smoke.log
+            build/Testing/Temporary/LastTest.log
+            build/CMakeFiles/CMakeConfigureLog.yaml
+          if-no-files-found: warn
       - name: Package
         run: cmake --install build --config Release --prefix package
       - uses: actions/upload-artifact@v4
         with:
-          name: OpenIWEngine-0.15.0-${{ matrix.os }}-x64
+          name: OpenIWEngine-0.16.0-${{ matrix.os }}-x64
           path: package/
           if-no-files-found: error

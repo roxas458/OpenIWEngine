@@ -49,3 +49,7 @@ Use `openiw-window --navigation-demo` for the generated room, or add `--walk` to
 ## 0.15.0
 
 The walking preview can use optional resolved collision triangles and generic scene start metadata from OIWS v2. Direct restricted FastFile loading can retain leading MapEnts metadata but does not automatically load retail clipMap. If no valid nearby floor exists for a start, the preview uses the existing center-floor check. Use `--orbit` to force orbit preview instead of automatic mobile walking; `--wav <file.wav> --spatial-audio` applies distance-based volume to a local WAV preview during exploration. This is not a full spatial audio system. Generated pose keys can be sampled by the internal animation API, but original XAnimParts playback and skinned deformation are not implemented.
+
+## 0.16.0
+
+Use `--choose-scene` to open a native SDL dialog listing up to six recent supported local imports under the selected data root (main and zone folders). FastFiles are explicitly experimental; selecting an unsupported one reports a diagnostic. The generated test room is also selectable. `--log <new-file.log>` captures up to roughly 1 MiB of SDL messages without truncating an existing file. `openiw-resources zone-audit <local.ff>` reports inflate, catalog, prefix, world and mesh stages, and exits nonzero at an unsupported or invalid stage. These commands are not proof of retail compatibility. Local WAV volume can be muted with M and restored with N in the preview.

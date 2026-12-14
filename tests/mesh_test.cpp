@@ -3,6 +3,7 @@
 #include <miniz.h>
 #include <sstream>
 #include <cmath>
+#include <limits>
 int main(){
     std::istringstream obj("v 0 0 0\nv 2 0 0\nv 2 2 0\nv 0 2 0\nvt 0 0\nvt 1 0\nvt 1 1\nvt 0 1\nf 1/1 2/2 3/3 4/4\n");
     auto mesh=openiw::read_obj(obj);
@@ -20,5 +21,11 @@ int main(){
     auto out=openiw::inflate_fastfile_bounded(ff,16);
     if(!out||*out!=openiw::Bytes{1,2,3,4}||openiw::inflate_fastfile_bounded(ff,2))return 10;
     ff.pop_back();if(openiw::inflate_fastfile_bounded(ff,16))return 11;
+    if(!openiw::validate_mesh(cube))return 12;
+    auto corrupt=cube;corrupt.indices[0]=99;if(openiw::validate_mesh(corrupt))return 13;
+    corrupt=cube;corrupt.vertices[0].light_u=std::numeric_limits<float>::quiet_NaN();
+    if(openiw::validate_mesh(corrupt))return 14;
+    corrupt=cube;corrupt.ranges={{0,3,"a"},{6,30,"b"}};
+    if(openiw::validate_mesh(corrupt))return 15;
     return 0;
 }

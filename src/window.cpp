@@ -16,6 +16,8 @@
 #include <map>
 #include <set>
 #include <sstream>
+#include <mutex>
+#include <cstdlib>
 #include "openiw/zone.hpp"
 #include "openiw/iw3_runtime.hpp"
 #include "openiw/audio.hpp"
@@ -28,6 +30,79 @@ bool lifecycle(void*,SDL_Event* e){
     return true;
 }
 namespace fs=std::filesystem;
+struct LogFile {
+    std::ofstream out;
+    SDL_LogOutputFunction previous{};
+    void* previous_data{};
+    std::mutex mutex;
+    std::size_t written{};
+    bool installed{};
+    static void SDLCALL callback(void* data,int category,SDL_LogPriority priority,const char* message){
+        auto& self=*static_cast<LogFile*>(data);
+        {
+            std::lock_guard<std::mutex> lock(self.mutex);
+            if(self.written<1024u*1024u&&message){
+                auto length=std::min<std::size_t>(std::strlen(message),4096);
+                self.out<<category<<':'<<int(priority)<<' ';
+                self.out.write(message,static_cast<std::streamsize>(length));self.out<<'\n';self.out.flush();
+                self.written+=length+32;
+            }
+        }
+        if(self.previous)self.previous(self.previous_data,category,priority,message);
+    }
+    bool open(const fs::path& path){
+        std::error_code ec;
+        // Never truncate an existing user file, or follow a pre-existing symlink.
+        if(path.extension()!=".log"||fs::exists(fs::symlink_status(path,ec)))return false;
+        out.open(path,std::ios::out|std::ios::app);
+        if(!out)return false;
+        SDL_GetLogOutputFunction(&previous,&previous_data);
+        SDL_SetLogOutputFunction(callback,this);installed=true;return true;
+    }
+    ~LogFile(){if(installed)SDL_SetLogOutputFunction(previous,previous_data);}
+};
+struct SceneChoice {fs::path file;fs::file_time_type stamp;};
+std::vector<SceneChoice> scene_choices(const fs::path& root,bool include_zones){
+    std::vector<SceneChoice> result;
+    for(const auto& dir:{root/"main",root/"zone"}){
+        if(dir==root/"zone"&&!include_zones)continue;
+        std::error_code ec;fs::directory_iterator it(dir,ec),end;
+        while(!ec&&it!=end&&result.size()<512){
+            auto p=it->path();auto ext=p.extension();std::error_code status;
+            bool allowed=dir==root/"zone"?ext==".ff":(ext==".obj"||ext==".xmodel_export"||ext==".d3dbsp"||ext==".oiws");
+            if(allowed&&fs::is_regular_file(it->symlink_status(status))&&!status){
+                auto stamp=it->last_write_time(status);
+                if(!status)result.push_back({std::move(p),stamp});
+            }
+            it.increment(ec);
+        }
+    }
+    std::sort(result.begin(),result.end(),[](const auto& a,const auto& b){return a.stamp==b.stamp?a.file<b.file:a.stamp>b.stamp;});
+    return result;
+}
+int select_scene(const std::vector<SceneChoice>& choices){
+    constexpr int demo_id=-2,close_id=-3;
+    auto n=std::min<std::size_t>(choices.size(),6);
+    std::vector<std::string> labels;labels.reserve(n);
+    for(std::size_t i=0;i<n;++i){
+        auto u=choices[i].file.filename().u8string();
+        std::string name(reinterpret_cast<const char*>(u.data()),u.size());
+        for(auto& c:name)if(static_cast<unsigned char>(c)<32)c=' ';
+        // Keep UTF-8 filenames intact; Android imported labels are bounded by the importer.
+        labels.push_back(std::move(name)+(choices[i].file.extension()==".ff"?" (experimental)":""));
+    }
+    std::vector<SDL_MessageBoxButtonData> buttons;
+    for(std::size_t i=0;i<n;++i)buttons.push_back({0,static_cast<int>(i),labels[i].c_str()});
+    buttons.push_back({SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,demo_id,"Test room"});
+    buttons.push_back({SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,close_id,"Close"});
+    SDL_MessageBoxData dialog{};
+    dialog.flags=SDL_MESSAGEBOX_INFORMATION;dialog.title="OpenIWEngine — Scene selection";
+    dialog.message="Recent local imports (up to six). FastFile support is experimental.";
+    dialog.numbuttons=static_cast<int>(buttons.size());dialog.buttons=buttons.data();
+    int choice=close_id;
+    if(!SDL_ShowMessageBox(&dialog,&choice)){SDL_Log("Scene selector unavailable: %s",SDL_GetError());return -4;}
+    return choice;
+}
 fs::path local_data(){
 #if defined(SDL_PLATFORM_IOS)
     const char* path=SDL_GetUserFolder(SDL_FOLDER_DOCUMENTS);
@@ -152,14 +227,14 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;bool explore=false;bool walk=false;bool demo=false;bool orbit_only=false;bool spatial_audio=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world,wav;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;bool explore=false;bool walk=false;bool demo=false;bool orbit_only=false;bool spatial_audio=false;bool choose_scene=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world,wav,log_path;
     openiw::NativeGeometryKind native_kind=openiw::NativeGeometryKind::xsurface;
 #if defined(SDL_PLATFORM_ANDROID)
-    backend="vulkan";touch_ui=true;
+    backend="vulkan";touch_ui=true;choose_scene=argc==1;
 #elif defined(SDL_PLATFORM_APPLE)
     backend="metal";
 #if defined(SDL_PLATFORM_IOS)
-    touch_ui=true;
+    touch_ui=true;choose_scene=argc==1;
 #endif
 #endif
     for(int i=1;i<argc;++i){
@@ -181,6 +256,8 @@ int main(int argc,char** argv){
         else if(a=="--explore")explore=true;
         else if(a=="--orbit")orbit_only=true;
         else if(a=="--spatial-audio")spatial_audio=true;
+        else if(a=="--choose-scene")choose_scene=true;
+        else if(a=="--log"&&i+1<argc)log_path=argv[++i];
         else if(a=="--walk"){walk=true;explore=true;}
         else if(a=="--navigation-demo"){demo=true;walk=true;explore=true;}
         else if(a=="--wav"&&i+1<argc)wav=argv[++i];
@@ -188,6 +265,7 @@ int main(int argc,char** argv){
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
     if(orbit_only&&explore)return 2;
+    LogFile log;if(!log_path.empty()&&!log.open(log_path)){SDL_Log("Cannot create new .log file");return 2;}
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
     SDL_SetEventFilter(lifecycle,nullptr);
     const auto root=!data.empty()?data:(smoke||gpu_smoke)?fs::path{}:local_data();
@@ -197,19 +275,24 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
+    SDL_Log("OpenIWEngine 0.16.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
-        std::error_code ec;fs::directory_iterator it(root/"main",ec),end;
-        fs::path selected;fs::file_time_type latest{};
-        while(!ec&&it!=end){
-            auto p=it->path();auto ext=p.extension();std::error_code status;
-            if((ext==".obj"||ext==".xmodel_export"||ext==".d3dbsp"||ext==".oiws")&&fs::is_regular_file(it->symlink_status(status))&&!status){
-                auto stamp=it->last_write_time(status);
-                if(!status&&(selected.empty()||stamp>latest||(stamp==latest&&p<selected))){selected=p;latest=stamp;}
+        auto choices=scene_choices(root,choose_scene);
+        fs::path selected;
+        if(choose_scene&&!smoke&&!gpu_smoke){
+            int choice=select_scene(choices);
+            if(choice==-2){demo=true;walk=explore=!orbit_only;}
+            else if(choice==-3||choice==-1){SDL_Quit();return 0;}
+            else if(choice>=0&&static_cast<std::size_t>(choice)<choices.size())selected=choices[choice].file;
+            else{
+                // Failed native dialog: prefer the previous local preview behavior, not an arbitrary FastFile.
+                for(const auto& candidate:choices)if(candidate.file.extension()!=".ff"){selected=candidate.file;break;}
             }
-            it.increment(ec);
-        }
-        if(selected.extension()==".oiws")scene_file=selected;else model=selected;
+        }else if(!choices.empty())selected=choices.front().file;
+        if(selected.extension()==".oiws")scene_file=selected;
+        else if(selected.extension()==".ff")zone_world=selected;
+        else model=selected;
     }
     auto mesh=demo?openiw::navigation_demo():openiw::sample_mesh();bool imported=false;
     std::vector<openiw::LightmapNames> scene_lightmaps;
@@ -218,7 +301,7 @@ int main(int argc,char** argv){
     std::vector<openiw::SceneStart> scene_starts;
     if(demo){imported=true;}else if(!zone_world.empty()){
         auto result=openiw::read_inline_world_fastfile(zone_world);
-        if(!result.scene){SDL_Log("%s",result.diagnostic.c_str());SDL_Quit();return 1;}
+        if(!result.scene){SDL_Log("%s",result.diagnostic.c_str());if(choose_scene)SDL_ShowSimpleMessageBox(SDL_MESSAGEBOX_ERROR,"Unsupported FastFile",result.diagnostic.c_str(),nullptr);SDL_Quit();return 1;}
         mesh=std::move(result.scene->mesh);scene_lightmaps=std::move(result.scene->lightmaps);embedded=std::move(result.scene->embedded);collision_mesh=std::move(result.scene->collision);scene_starts=std::move(result.scene->starts);imported=true;
     }else if(!scene_file.empty()){
         auto scene=openiw::read_resolved_scene_file(scene_file);
@@ -310,6 +393,8 @@ int main(int argc,char** argv){
             }
         }
     }
+    SDL_Log("Preview mesh: %zu vertices, %zu indices, %zu materials, %zu lightmaps",mesh.vertices.size(),mesh.indices.size(),materials.size(),lightmaps.size());
+    if(!openiw::validate_mesh(mesh)){SDL_Log("Invalid preview mesh");SDL_Quit();return 1;}
     embedded.clear();
     bool auto_walk=false;
 #if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
@@ -336,7 +421,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.15.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.16.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -344,6 +429,7 @@ int main(int argc,char** argv){
         bool metal=std::string_view(backend)=="metal";
         gpu=SDL_CreateGPUDevice(metal?SDL_GPU_SHADERFORMAT_MSL:SDL_GPU_SHADERFORMAT_SPIRV,false,backend);
         if(gpu){
+            SDL_Log("GPU backend: %s",SDL_GetGPUDeviceDriver(gpu));
             bool claimed=SDL_ClaimWindowForGPUDevice(gpu,window);
             if(claimed&&!texture_only)hardware_active=hardware.init(gpu,window,mesh,asset,materials,lightmaps);
             if(!hardware_active)hardware.release();
@@ -380,7 +466,7 @@ int main(int argc,char** argv){
             if((e.type==SDL_EVENT_FINGER_UP||e.type==SDL_EVENT_FINGER_CANCELED)&&e.tfinger.fingerID==finger)stick.reset();
             if(e.type==SDL_EVENT_MOUSE_WHEEL)distance=std::clamp(distance-e.wheel.y*.3f,3.f,12.f);
             if(e.type==SDL_EVENT_MOUSE_MOTION&&(e.motion.state&SDL_BUTTON_LMASK)){yaw+=e.motion.xrel*.01f;pitch=std::clamp(pitch+e.motion.yrel*.01f,-1.3f,1.3f);}
-            if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_LEFT)yaw-=.15f;if(e.key.key==SDLK_RIGHT)yaw+=.15f;}
+            if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_M)audio.volume(0.f);if(e.key.key==SDLK_N)audio.volume(1.f);if(e.key.key==SDLK_LEFT)yaw-=.15f;if(e.key.key==SDLK_RIGHT)yaw+=.15f;}
         }
         if(!running)break;
         if(suspended.load()){stick.reset();if(!audio_paused){audio.pause(true);audio_paused=true;}previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}

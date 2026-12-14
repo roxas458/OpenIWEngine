@@ -39,7 +39,10 @@ public final class ImportActivity extends Activity {
                 if(ext.isEmpty())throw new IOException("Choose IWD, IWI, FF, OBJ, XMODEL_EXPORT, D3DBSP or OIWS");
                 File dir=new File(getFilesDir(),"game-data/"+(ext.equals(".ff")?"zone":"main"));
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cannot create storage");
-                File target=new File(dir,UUID.randomUUID()+ext);
+                String stem=name.substring(0,name.length()-ext.length()).replaceAll("[^A-Za-z0-9._-]","_");
+                if(stem.length()>48)stem=stem.substring(0,48);
+                if(stem.isEmpty()||stem.startsWith("."))stem="scene";
+                File target=new File(dir,stem+"-"+UUID.randomUUID().toString().substring(0,12)+ext);
                 temporary=File.createTempFile("import-",".tmp",dir);
                 long total=0; byte[] buffer=new byte[65536];
                 try(InputStream input=getContentResolver().openInputStream(uri);OutputStream out=new FileOutputStream(temporary)){

@@ -187,7 +187,7 @@ WorldReadResult read_inline_world_zone(Span zone){
     PreviewTransform transform;
     if(!normalize_mesh(*mesh,&transform))return fail("Invalid combined world geometry");
     NativeScene scene{std::move(*mesh),std::move(*maps),std::move(embedded)};
-    if(!prefix->map_entities.empty()){
+    if(prefix->has_map_entities){
         auto entities=parse_scene_entities(prefix->map_entities);
         if(!entities)return fail("Invalid leading MapEnts text");
         attach_scene_entities(scene,std::move(*entities),transform);

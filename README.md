@@ -2,22 +2,20 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.15.0-blue)
+![Version](https://img.shields.io/badge/version-0.16.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.15.0
+## Version 0.16.0
 
-- Shared preview coordinate transform for rendered meshes, resolved clipMap triangles and scene start metadata.
-- OIWS v2 accepts optional resolved collision and MapEnts references; v1 remains readable.
-- Restricted direct FastFile prefix reader supports leading inline MapEnts in addition to RawFile; generic start markers are mapped to preview coordinates.
-- Walking preview uses separate collision geometry if supplied, with floor-checked initial placement and restart position.
-- Generated pose keyframe sampling and optional SDL WAV distance-based gain.
-- Mobile OIWS import, deterministic newest supported scene selection, and reduced copying of unshared embedded textures.
-- Manual-only CI; this revision has not been compiled or tested. General retail FastFile, original collision brushes, animation playback and original level compatibility remain unverified.
+- Stabilization pass: bounded mesh validation, depth-format fallback, bounded entity parsing and input checks.
+- Experimental local scene-selection dialog on mobile and optional desktop `--choose-scene`.
+- FastFile stage diagnostics via `zone-audit`, optional bounded SDL log file and manual-CI test reports.
+- Explicit resolved clipMap-to-MapEnts helper, animation pose topology checks, audio volume control.
+- Manual-only builds. Retail compatibility, compilation and device behavior are not verified; full FastFile reconstruction, original collision brushes and XAnimParts playback remain unfinished.
 
 ## Build the native foundation
 
@@ -86,4 +84,8 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.15.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.16.0 is unverified until manually compiled and tested.
+
+## Validation checkpoint
+
+Before adding more runtime features, run the manual Native build and Mobile build workflows and inspect the results. See [the validation checklist](docs/validation.md). No proprietary game data is needed for synthetic tests. Retail files, if available locally, should only be used as private read-only inputs.

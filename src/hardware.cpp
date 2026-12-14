@@ -64,10 +64,16 @@ bool upload_image(SDL_GPUDevice* gpu,SDL_GPUTexture* dst,const openiw::Texture& 
 }
 }
 bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image,const std::map<std::string,openiw::Texture>& materials,const std::map<unsigned,openiw::Texture>& lightmaps){
-    gpu=device;if(mesh.vertices.empty()||mesh.indices.empty())return false;
+    gpu=device;if(!gpu||!openiw::validate_mesh(mesh))return false;
+    bool supported=false;
+    for(auto format:{SDL_GPU_TEXTUREFORMAT_D16_UNORM,SDL_GPU_TEXTUREFORMAT_D32_FLOAT}){
+        if(SDL_GPUTextureSupportsFormat(gpu,format,SDL_GPU_TEXTURETYPE_2D,SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)){
+            depth_format=format;supported=true;break;
+        }
+    }
+    if(!supported){SDL_Log("No supported depth texture format");return false;}
     count=static_cast<Uint32>(mesh.indices.size());
     SDL_GPUBufferCreateInfo vb{};vb.usage=SDL_GPU_BUFFERUSAGE_VERTEX;vb.size=static_cast<Uint32>(mesh.vertices.size()*sizeof(openiw::Vertex));
-    if(*std::max_element(mesh.indices.begin(),mesh.indices.end())>=mesh.vertices.size())return false;
     std::vector<std::uint16_t> compact;
     index_size=SDL_GPU_INDEXELEMENTSIZE_32BIT;
     const void* index_data=mesh.indices.data();
@@ -143,7 +149,7 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     ui_vertices=SDL_CreateGPUBuffer(gpu,&ub);
     if(!ui_vertices||!upload(gpu,ui_vertices,ui.data(),ub.size))return false;
     auto* vs=shader(gpu,true);auto* fs=shader(gpu,false);
-    if(!vs||!fs){if(vs)SDL_ReleaseGPUShader(gpu,vs);if(fs)SDL_ReleaseGPUShader(gpu,fs);return false;}
+    if(!vs||!fs){SDL_Log("Shader creation failed: %s",SDL_GetError());if(vs)SDL_ReleaseGPUShader(gpu,vs);if(fs)SDL_ReleaseGPUShader(gpu,fs);return false;}
     SDL_GPUVertexBufferDescription desc{};desc.pitch=sizeof(openiw::Vertex);desc.input_rate=SDL_GPU_VERTEXINPUTRATE_VERTEX;
     SDL_GPUVertexAttribute attrs[4]{};
     attrs[0].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
@@ -157,7 +163,7 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     p.depth_stencil_state.enable_depth_test=true;p.depth_stencil_state.enable_depth_write=true;
     p.depth_stencil_state.compare_op=SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
     p.target_info.color_target_descriptions=&color;p.target_info.num_color_targets=1;
-    p.target_info.has_depth_stencil_target=true;p.target_info.depth_stencil_format=SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+    p.target_info.has_depth_stencil_target=true;p.target_info.depth_stencil_format=depth_format;
     pipeline=SDL_CreateGPUGraphicsPipeline(gpu,&p);
     SDL_ReleaseGPUShader(gpu,vs);SDL_ReleaseGPUShader(gpu,fs);return pipeline!=nullptr;
 }
@@ -168,12 +174,13 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     if(!swap)return SDL_SubmitGPUCommandBuffer(cmd);
     if(!depth||width!=w||height!=h){
         if(depth)SDL_ReleaseGPUTexture(gpu,depth);
-        SDL_GPUTextureCreateInfo d{};d.type=SDL_GPU_TEXTURETYPE_2D;d.format=SDL_GPU_TEXTUREFORMAT_D16_UNORM;
+        depth=nullptr;
+        SDL_GPUTextureCreateInfo d{};d.type=SDL_GPU_TEXTURETYPE_2D;d.format=depth_format;
         d.usage=SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;d.width=w;d.height=h;d.layer_count_or_depth=1;
         d.num_levels=1;d.sample_count=SDL_GPU_SAMPLECOUNT_1;
         depth=SDL_CreateGPUTexture(gpu,&d);width=w;height=h;
     }
-    if(!depth){SDL_SubmitGPUCommandBuffer(cmd);return false;}
+    if(!depth){SDL_Log("Depth allocation failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;}
     SDL_GPUColorTargetInfo color{};color.texture=swap;color.clear_color={.06f,.09f,.13f,1.f};
     color.load_op=SDL_GPU_LOADOP_CLEAR;color.store_op=SDL_GPU_STOREOP_STORE;
     SDL_GPUDepthStencilTargetInfo d{};d.texture=depth;d.clear_depth=1.f;d.cycle=true;

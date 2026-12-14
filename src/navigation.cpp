@@ -16,6 +16,8 @@ std::array<float,16> ExploreCamera::matrix(float aspect)const{
     return out;
 }
 std::array<float,3> ExploreCamera::displacement(float side,float forward,float vertical,float seconds)const{
+    if(!std::isfinite(side)||!std::isfinite(forward)||!std::isfinite(vertical)||!std::isfinite(seconds)||!std::isfinite(yaw))return {};
+    side=std::clamp(side,-1.f,1.f);forward=std::clamp(forward,-1.f,1.f);vertical=std::clamp(vertical,-1.f,1.f);
     const float n=std::max(1.f,std::sqrt(side*side+forward*forward+vertical*vertical));
     const float speed=.8f*std::clamp(seconds,0.f,.05f)/n;
     return {speed*(std::cos(yaw)*side+std::sin(yaw)*forward),speed*vertical,speed*(std::sin(yaw)*side-std::cos(yaw)*forward)};
@@ -40,7 +42,7 @@ bool SceneCollision::init(const Mesh& mesh){
     auto next=std::make_unique<Impl>();
     next->points.reserve(mesh.vertices.size()*3);next->indices.reserve(mesh.indices.size());
     for(const auto& v:mesh.vertices){
-        if(!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z))return false;
+        if(!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z)||std::abs(v.x)>1e5f||std::abs(v.y)>1e5f||std::abs(v.z)>1e5f)return false;
         next->points.insert(next->points.end(),{btScalar(v.x),btScalar(v.y),btScalar(v.z)});
     }
     for(std::size_t i=0;i<mesh.indices.size();i+=3){
@@ -116,7 +118,7 @@ bool WalkController::reset(const SceneCollision& collision,float x,float z,float
 }
 void WalkController::update(const SceneCollision& collision,float side,float forward,float seconds){
     if(!active||!std::isfinite(seconds)||!std::isfinite(side)||!std::isfinite(forward))return;
-    accumulator+=std::clamp(seconds,0.f,.1f);
+    accumulator=std::min(.1f,accumulator+std::clamp(seconds,0.f,.1f));
     constexpr float step=1.f/120.f;
     for(unsigned i=0;i<12&&accumulator>=step;++i){
         accumulator-=step;

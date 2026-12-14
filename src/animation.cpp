@@ -39,6 +39,9 @@ std::optional<std::vector<Bone>> sample_pose_keys(std::span<const PoseKey> keys,
         if(!std::isfinite(keys[i].time)||keys[i].time<0||keys[i].time>3600||
            (i&&keys[i].time<=keys[i-1].time)||keys[i].bones.size()!=keys.front().bones.size()||keys[i].bones.size()>255)return std::nullopt;
     }
+    for(const auto& key:keys)for(std::size_t i=0;i<key.bones.size();++i)
+        if(key.bones[i].script_name!=keys.front().bones[i].script_name||
+           key.bones[i].parent!=keys.front().bones[i].parent)return std::nullopt;
     const auto duration=keys.back().time;
     if(loop&&duration>0){seconds=std::fmod(seconds,duration);if(seconds<0)seconds+=duration;}
     else seconds=std::clamp(seconds,0.f,duration);
