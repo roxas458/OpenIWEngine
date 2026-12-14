@@ -151,7 +151,7 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;bool explore=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world;
     openiw::NativeGeometryKind native_kind=openiw::NativeGeometryKind::xsurface;
 #if defined(SDL_PLATFORM_ANDROID)
     backend="vulkan";touch_ui=true;
@@ -177,6 +177,7 @@ int main(int argc,char** argv){
         else if(a=="--native-indices"&&i+1<argc)native_indices=argv[++i];
         else if(a=="--world-vertices")native_kind=openiw::NativeGeometryKind::gfxworld;
         else if(a=="--texture"&&i+1<argc)explicit_texture=argv[++i];
+        else if(a=="--explore")explore=true;
         else if(a=="--touch-ui")touch_ui=true;
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
@@ -190,16 +191,17 @@ int main(int argc,char** argv){
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
     auto asset=openiw::checker_texture();
-    if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&!root.empty()){
+    if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         std::error_code ec;fs::directory_iterator it(root/"main",ec),end;
         while(!ec&&it!=end){auto p=it->path();if((p.extension()==".obj"||p.extension()==".xmodel_export"||p.extension()==".d3dbsp")&&it->is_regular_file(ec)){model=p;break;}it.increment(ec);}
     }
     auto mesh=openiw::sample_mesh();bool imported=false;
     std::vector<openiw::LightmapNames> scene_lightmaps;
+    std::map<std::string,openiw::Texture> embedded;
     if(!zone_world.empty()){
         auto result=openiw::read_inline_world_fastfile(zone_world);
         if(!result.scene){SDL_Log("%s",result.diagnostic.c_str());SDL_Quit();return 1;}
-        mesh=std::move(result.scene->mesh);scene_lightmaps=std::move(result.scene->lightmaps);imported=true;
+        mesh=std::move(result.scene->mesh);scene_lightmaps=std::move(result.scene->lightmaps);embedded=std::move(result.scene->embedded);imported=true;
     }else if(!scene_file.empty()){
         auto scene=openiw::read_resolved_scene_file(scene_file);
         if(!scene){SDL_Log("Invalid resolved scene");SDL_Quit();return 1;}
@@ -253,6 +255,16 @@ int main(int argc,char** argv){
         materials=material_images(root,mesh);
         SDL_Log("Resolved %zu material textures",materials.size());
     }
+    if(explicit_texture.empty()&&imported&&!texture_only){
+        std::size_t budget=64u*1024u*1024u;
+        for(const auto& [key,t]:materials){(void)key;budget-=std::min(budget,t.rgba.size());}
+        for(const auto& range:mesh.ranges){
+            auto it=embedded.find(range.material);
+            if(it!=embedded.end()&&!materials.contains(it->first)&&it->second.rgba.size()<=budget){
+                budget-=it->second.rgba.size();materials.emplace(it->first,it->second);
+            }
+        }
+    }
     std::map<unsigned,openiw::Texture> lightmaps;
     std::size_t light_budget=64u*1024u*1024u;
     for(const auto& [key,value]:materials){(void)key;light_budget-=std::min(light_budget,value.rgba.size());}
@@ -268,6 +280,8 @@ int main(int argc,char** argv){
         for(const auto& lm:scene_lightmaps)if(!lm.primary.empty())hints.ranges.push_back({0,0,lm.primary});
         auto images=material_images(root,hints);
         for(unsigned slot=0;slot<scene_lightmaps.size();++slot){
+            auto emb=embedded.find(scene_lightmaps[slot].primary);
+            if(emb!=embedded.end()&&emb->second.rgba.size()<=light_budget){light_budget-=emb->second.rgba.size();lightmaps.emplace(slot,emb->second);continue;}
             auto it=images.find(scene_lightmaps[slot].primary);
             if(it!=images.end()&&it->second.rgba.size()<=light_budget){
                 light_budget-=it->second.rgba.size();
@@ -275,7 +289,12 @@ int main(int argc,char** argv){
             }
         }
     }
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.12.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    embedded.clear();
+    openiw::SceneCollision collision;openiw::ExploreCamera camera;
+    if(explore&&(texture_only||smoke||!collision.init(mesh))){
+        SDL_Log("Exploration requires a valid static mesh and hardware preview");SDL_Quit();return 1;
+    }
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.13.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -293,7 +312,7 @@ int main(int argc,char** argv){
         renderer=SDL_CreateRenderer(window,smoke?"software":nullptr);
         if(renderer)texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,openiw::preview_width,openiw::preview_height);
     }
-    if((imported||gpu_smoke)&&!hardware_active&&!texture_only){
+    if((imported||gpu_smoke||explore)&&!hardware_active&&!texture_only){
         SDL_Log("Imported model requires a working GPU mesh backend");
         if(texture)SDL_DestroyTexture(texture);if(renderer)SDL_DestroyRenderer(renderer);
         if(gpu){SDL_WaitForGPUIdle(gpu);gpu_image.release();SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);}
@@ -303,7 +322,7 @@ int main(int argc,char** argv){
     if(hardware_active){mesh=openiw::Mesh{};asset.rgba.clear();asset.rgba.shrink_to_fit();}
     int status=0;float yaw=.45f,pitch=.3f,distance=4.f;openiw::Bytes frame;
     openiw::OrbitInput stick;SDL_FingerID finger=0;
-    unsigned test_frames=0;
+    unsigned test_frames=0;Uint64 previous_tick=SDL_GetTicks();
     bool running=gpu||texture; if(!running)status=1;
     while(running){
         SDL_Event e;
@@ -320,11 +339,19 @@ int main(int argc,char** argv){
             if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_LEFT)yaw-=.15f;if(e.key.key==SDLK_RIGHT)yaw+=.15f;}
         }
         if(!running)break;
-        if(suspended.load()){stick.reset();SDL_Delay(50);continue;}
-        yaw+=stick.x*.035f;pitch=std::clamp(pitch+stick.y*.035f,-1.3f,1.3f);
+        if(suspended.load()){stick.reset();previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}
+        const Uint64 now=SDL_GetTicks();const float dt=float(now-previous_tick)*.001f;previous_tick=now;
+        if(explore){
+            camera.yaw=-yaw;camera.pitch=-pitch;
+            const bool* keys=SDL_GetKeyboardState(nullptr);
+            auto delta=camera.displacement(stick.x+float(keys[SDL_SCANCODE_D])-float(keys[SDL_SCANCODE_A]),
+                -stick.y+float(keys[SDL_SCANCODE_W])-float(keys[SDL_SCANCODE_S]),
+                float(keys[SDL_SCANCODE_E])-float(keys[SDL_SCANCODE_Q]),dt);
+            camera.position=collision.move(camera.position,delta);
+        }else {yaw+=stick.x*.035f;pitch=std::clamp(pitch+stick.y*.035f,-1.3f,1.3f);}
         yaw=std::remainder(yaw,6.2831853f);
         if(!hardware_active)openiw::render_preview(frame,asset,yaw,pitch);
-        bool ok=hardware_active?hardware.draw(window,yaw,pitch,distance,touch_ui,stick.x,stick.y):gpu?gpu_image.frame(window,frame):
+        bool ok=hardware_active?hardware.draw(window,yaw,pitch,distance,touch_ui,stick.x,stick.y,explore?&camera:nullptr):gpu?gpu_image.frame(window,frame):
             SDL_UpdateTexture(texture,nullptr,frame.data(),openiw::preview_width*4)&&
             SDL_RenderClear(renderer)&&SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
         if(!ok){SDL_Log("Frame failed: %s",SDL_GetError());status=1;break;}

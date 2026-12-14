@@ -147,20 +147,24 @@ bool append_resolved_static_instance(Mesh& world,const ZoneArena& arena,std::uin
     // GfxStaticModelDrawInst leading cullDist, placement and XModel pointer.
     auto data=arena.resolve(instance_ref,60);if(!data)return false;
     auto model=read_resolved_xmodel(arena,u32(*data,56),false);if(!model)return false;
-    auto f=[&](unsigned p){return std::bit_cast<float>(u32(*data,p));};
+    return append_static_instance(world,std::move(*model),*data);
+}
+bool append_static_instance(Mesh& world,NativeModel model,Span data){
+    if(data.size()<60)return false;
+    auto f=[&](unsigned p){return std::bit_cast<float>(u32(data,p));};
     float origin[3]={f(4),f(8),f(12)},axis[3][3]{},scale=f(52);
     if(!std::isfinite(scale)||scale<=0||scale>10000)return false;
     for(unsigned i=0;i<3;++i){
         if(!std::isfinite(origin[i])||std::abs(origin[i])>1e8f)return false;
         for(unsigned j=0;j<3;++j){axis[i][j]=f(16+4*(i*3+j));if(!std::isfinite(axis[i][j])||std::abs(axis[i][j])>2)return false;}
     }
-    for(auto& v:model->mesh.vertices){
+    for(auto& v:model.mesh.vertices){
         float local[3]={v.x,-v.z,v.y},p[3]={origin[0],origin[1],origin[2]};
         for(unsigned i=0;i<3;++i)for(unsigned j=0;j<3;++j)p[j]+=scale*local[i]*axis[i][j];
         for(float c:p)if(!std::isfinite(c)||std::abs(c)>1e8f)return false;
         v.x=p[0];v.y=p[2];v.z=-p[1];
     }
-    auto& m=model->mesh;
+    auto& m=model.mesh;
     if(world.vertices.size()+m.vertices.size()>500000||world.indices.size()+m.indices.size()>1500000)return false;
     auto vbase=static_cast<std::uint32_t>(world.vertices.size()),ibase=static_cast<std::uint32_t>(world.indices.size());
     if(world.ranges.empty()&&ibase)world.ranges.push_back({0,ibase,{},255});
@@ -175,7 +179,11 @@ std::optional<NativeModel> read_inline_xmodel_zone(Span zone){
     if(!catalog||!prefix||prefix->next_asset>=catalog->assets.size())return std::nullopt;
     const auto& item=catalog->assets[prefix->next_asset];
     if(item.type!=3||item.ref.kind!=ZoneRefKind::inline_data)return std::nullopt;
-    auto pos=prefix->next_offset;
+    std::size_t consumed=0;
+    return read_inline_model_payload(zone.subspan(prefix->next_offset),catalog->block_sizes,consumed);
+}
+std::optional<NativeModel> read_inline_model_payload(Span zone,const std::array<std::uint32_t,9>& blocks,std::size_t& consumed,bool normalize){
+    consumed=0;std::size_t pos=0;
     auto take=[&](std::size_t n)->std::optional<Span>{if(pos>zone.size()||n>zone.size()-pos)return std::nullopt;auto s=zone.subspan(pos,n);pos+=n;return s;};
     auto h=take(model_header);if(!h)return std::nullopt;
     // Strict subset: static geometry, optionally inline skeleton metadata; no skinning or external objects.
@@ -223,7 +231,7 @@ std::optional<NativeModel> read_inline_xmodel_zone(Span zone){
         vertex_bytes=(vertex_bytes+15)&~std::uint64_t(15);
         index_bytes=(index_bytes+15)&~std::uint64_t(15);
         vertex_bytes+=std::uint64_t(u16(s,2))*32;index_bytes+=std::uint64_t(u16(s,4))*6;
-        if(vertex_bytes>catalog->block_sizes[7]||index_bytes>catalog->block_sizes[8])return std::nullopt;
+        if(vertex_bytes>blocks[7]||index_bytes>blocks[8])return std::nullopt;
         auto v=take(std::size_t(u16(s,2))*32),t=take(std::size_t(u16(s,4))*6);
         if(!v||!t)return std::nullopt;
         if(i>=first&&i<first+n&&!surface_geometry(result.mesh,s,*v,*t,{}))return std::nullopt;
@@ -233,8 +241,8 @@ std::optional<NativeModel> read_inline_xmodel_zone(Span zone){
         for(unsigned i=0;i<count;++i)if(u32(*refs,4*i))return std::nullopt;
     }
     if(bones&&!take(std::size_t(bones)*40))return std::nullopt;
-    if(!normalize_mesh(result.mesh))return std::nullopt;
-    return result;
+    if(normalize&&!normalize_mesh(result.mesh))return std::nullopt;
+    consumed=pos;return result;
 }
 std::optional<NativeModel> read_inline_xmodel_fastfile(const std::filesystem::path& file){
     auto zone=read_fastfile_stream(file);

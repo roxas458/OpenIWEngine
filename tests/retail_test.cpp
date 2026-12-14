@@ -13,9 +13,9 @@ void append(Bytes& b,const Bytes& a){b.insert(b.end(),a.begin(),a.end());}
 }
 int main(){
     using namespace openiw;
-    Bytes zone(68);put(zone,52,1);put(zone,56,0xffffffffu);put(zone,60,16);put(zone,64,0xffffffffu);
+    Bytes zone(68);put(zone,8+7*4,96);put(zone,8+8*4,6);put(zone,52,1);put(zone,56,0xffffffffu);put(zone,60,16);put(zone,64,0xffffffffu);
     Bytes world(732);for(unsigned p:{0u,4u,20u,52u,660u})put(world,p,0xffffffffu);
-    put(world,16,3);put(world,24,1);put(world,48,3);put(world,264,1);put(world,268,0xffffffffu);
+    put(world,16,3);put(world,24,1);put(world,48,3);put(world,580,1);put(world,668,0xffffffffu);put(world,264,1);put(world,268,0xffffffffu);
     append(zone,world);append(zone,Bytes{'w',0,'b',0,0,0,1,0,2,0});
     Bytes lightrefs(8);put(lightrefs,0,0xffffffffu);append(zone,lightrefs);
     Bytes light(36);put(light,0,3);put(light,24,1,2);put(light,26,1,2);put(light,28,1,2);put(light,32,0xffffffffu);
@@ -26,12 +26,22 @@ int main(){
     append(zone,mat);append(zone,Bytes{'m',0});
     Bytes table(12);table[7]=2;put(table,8,0xffffffffu);append(zone,table);
     Bytes image(36);put(image,0,3);put(image,24,1,2);put(image,26,1,2);put(image,28,1,2);put(image,32,0xffffffffu);
+    put(image,4,0xffffffffu);
     append(zone,image);append(zone,Bytes{'s','t','o','n','e',0});
+    append(zone,Bytes{1,0,1,0,1,0,1,0,21,0,0,0,4,0,0,0,10,20,30,255});
+    Bytes placement(76);f(placement,4,3);f(placement,16,1);f(placement,32,1);f(placement,48,1);f(placement,52,1);put(placement,56,0xffffffffu);
+    append(zone,placement);
+    Bytes model(220);put(model,0,0xffffffffu);model[6]=1;put(model,32,0xffffffffu);put(model,44,1,2);put(model,196,1,2);
+    append(zone,model);append(zone,Bytes{'p',0});
+    Bytes surface(56);put(surface,2,3,2);put(surface,4,1,2);put(surface,12,0xffffffffu);put(surface,28,0xffffffffu);
+    append(zone,surface);
+    Bytes pv(96);f(pv,32,1);f(pv,72,1);for(unsigned j=0;j<3;++j)put(pv,j*32+16,0xffffffffu);
+    append(zone,pv);append(zone,Bytes{0,0,1,0,2,0});
     Bytes verts(132);f(verts,44,2);f(verts,96,2);
     for(unsigned j=0;j<3;++j)put(verts,j*44+16,0xffffffffu);
     append(zone,verts);
     auto result=read_inline_world_zone(zone);
-    if(!result.scene||result.scene->mesh.indices.size()!=3||result.scene->mesh.ranges[0].material!="stone"||result.scene->lightmaps.size()!=1||result.scene->lightmaps[0].primary!="light"||result.scene->mesh.ranges[0].lightmap!=0)return 1;
+    if(!result.scene||result.scene->mesh.indices.size()!=6||result.scene->mesh.ranges[0].material!="stone"||result.scene->lightmaps.size()!=1||result.scene->lightmaps[0].primary!="light"||result.scene->mesh.ranges[0].lightmap!=0||result.scene->embedded.at("stone").rgba!=Bytes{30,20,10,255})return 1;
     auto bad=zone;put(bad,68+260,1);if(read_inline_world_zone(bad).scene)return 2;
     bad=zone;bad.pop_back();if(read_inline_world_zone(bad).scene)return 3;
     Bytes packed(mz_compressBound(static_cast<mz_ulong>(zone.size())));mz_ulong size=static_cast<mz_ulong>(packed.size());

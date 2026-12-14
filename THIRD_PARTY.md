@@ -49,3 +49,8 @@ Resolved asset layout research uses the pinned OpenAssetTools IW3_Assets.h and X
 ## 0.12.0
 
 Restricted world, material and image traversal researched from the pinned OpenAssetTools schemas and PC32 layout. No third-party commit history, notices or license terms changed. Synthetic fixtures contain no game data.
+
+## 0.13.0
+
+- Bullet Physics 3.25, https://github.com/bulletphysics/bullet3/tree/2c204c49e56ed15ec5fcfa71d199ab6d6570b3f5 — zlib license for BulletCollision and LinearMath. Original notices retained; no Extras or examples are linked. The source is fetched by CMake at the pinned revision and its LICENSE.txt is included with packages.
+- Embedded image and animation header layout facts researched from the pinned OpenAssetTools schemas and headers. New project code and synthetic fixtures do not contain original game assets.

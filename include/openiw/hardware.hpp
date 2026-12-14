@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #pragma once
 #include "openiw/mesh.hpp"
+#include "openiw/navigation.hpp"
 #include <SDL3/SDL_gpu.h>
 #include <map>
 struct HardwareMesh {
@@ -20,6 +21,6 @@ struct HardwareMesh {
     Uint32 width{},height{},count{};
     SDL_GPUIndexElementSize index_size{SDL_GPU_INDEXELEMENTSIZE_32BIT};
     bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&, const openiw::Texture&,const std::map<std::string,openiw::Texture>&,const std::map<unsigned,openiw::Texture>& lightmaps={});
-    bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f);
+    bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f,const openiw::ExploreCamera* camera=nullptr);
     void release();
 };

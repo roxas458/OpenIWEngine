@@ -20,6 +20,23 @@ std::optional<std::string> name(const ZoneArena& a,std::uint32_t ptr){
     return std::nullopt;
 }
 }
+std::optional<AnimInfo> read_resolved_animation(const ZoneArena& a,std::uint32_t ptr){
+    auto h=a.resolve(ptr,88);if(!h)return std::nullopt;
+    auto n=name(a,u32(*h,0));if(!n)return std::nullopt;
+    unsigned frames=u16(*h,14),bones=(*h)[27];
+    float fps=f32(*h,40);
+    if(!std::isfinite(fps)||fps<=0||fps>1000)return std::nullopt;
+    if(bones&&!a.resolve(u32(*h,48),bones*2))return std::nullopt;
+    return AnimInfo{std::move(*n),frames,bones,fps,(*h)[16]!=0};
+}
+std::optional<Texture> decode_embedded_image(Span h,Span bytes){
+    if(h.size()!=16||h[0]!=1||h[1]!=0||u32(h,8)!=21||u16(h,6)!=1)return std::nullopt;
+    auto w=u16(h,2),height=u16(h,4);
+    if(!w||!height||w>4096||height>4096||u32(h,12)!=bytes.size()||bytes.size()!=std::size_t(w)*height*4)return std::nullopt;
+    Texture out{static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(height),Bytes(bytes.begin(),bytes.end())};
+    for(std::size_t i=0;i<out.rgba.size();i+=4)std::swap(out.rgba[i],out.rgba[i+2]);
+    return out;
+}
 std::optional<NativeImage> read_resolved_image(const ZoneArena& a,std::uint32_t ptr){
     auto s=a.resolve(ptr,36);if(!s)return std::nullopt;
     auto n=name(a,u32(*s,32));if(!n)return std::nullopt;

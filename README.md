@@ -2,21 +2,21 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.12.0-blue)
+![Version](https://img.shields.io/badge/version-0.13.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.12.0
+## Version 0.13.0
 
-- Bounded chunked FastFile decompression and restricted direct inline GfxWorld reconstruction, with nested simple Material/GfxImage and primary lightmap references.
-- Logical scratch-block reconstruction and checked pointer patching; automatic discovery of surface/instance/lightmap references from a resolved PC32 root.
-- Expanded inline XModel skeleton metadata, plus independent quaternion/translation pose interpolation (not original XAnimParts playback).
-- Compact 16-bit GPU index buffers when possible on Vulkan/Metal.
-- New synthetic world/asset/animation regression fixtures and explicit failure diagnostics.
-- Manual-only CI; retail files, GPU behavior and compilation of this revision are unverified. Full retail world traversal and animation/skinning are not implemented.
+- Restricted direct GfxWorld traversal now accepts simple inline static model placements and single-level embedded 2D BGRA8 images.
+- Bullet 3.25 static triangle collision and first-person scene exploration using a swept camera sphere.
+- Resolved XAnimParts metadata reader (not compressed animation decoding or skinning).
+- Embedded texture lookup and primary lightmap support, with bounded CPU/GPU resource storage.
+- New synthetic world, image, animation metadata and navigation regression fixtures.
+- Manual-only CI. Compilation, tests and original game compatibility have not been verified.
 
 ## Build the native foundation
 
@@ -40,6 +40,7 @@ The executable is named `openiw-inspect`. Run with a local installation director
 - `openiw-resources zone <file.ff>` inspects IW3 zone metadata and counts asset types without loading their payloads.
 - `openiw-resources fastfile <file.ff>` recognizes the unsigned IW3 PC header and attempts bounded zlib-prefix inflation.
 - `openiw-window` opens a diagnostic SDL3 window. `--smoke` renders one hidden frame; `--vulkan` and `--metal` request the SDL GPU backend. The default GPU path draws textured indexed geometry; --model accepts OBJ, XMODEL_EXPORT v6 and standalone D3DBSP v22. --texture selects a local IWI. --texture-preview retains the previous CPU texture preview. Add --data <installation-root> to select local resources.
+- Add `--explore` to the GPU scene preview for camera navigation with WASD, Q/E vertical movement, mouse drag or touch input and static triangle collision.
 - Configure `-DOPENIW_BUILD_WINDOW=OFF` for a CLI-only build. Git/network access is required for pinned build dependencies. Install Python 3 and glslangValidator for local window builds, or supply the generated shader header.
 
 ## Optional asset tooling
@@ -69,6 +70,7 @@ See [architecture notes](docs/architecture.md). The native foundation does not l
 | IWI / FastFile | Limited decoding / header recognition |
 | Rendering | Indexed GPU geometry and CPU texture-preview fallback |
 | Audio | Not implemented |
+| Scene navigation | Experimental Bullet collision and first-person camera |
 | Scripting and gameplay runtime | Not implemented |
 | Original campaign compatibility | Not implemented |
 | Windows/Linux CLI | CI configured; see Actions |
@@ -81,4 +83,4 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.12.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.13.0 is unverified until manually compiled and tested.

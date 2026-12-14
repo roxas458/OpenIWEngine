@@ -13,7 +13,7 @@ int main(int argc, char** argv) {
         auto result=openiw::read_inline_world_fastfile(argv[2]);
         std::cout<<result.diagnostic<<'\n';
         if(!result.scene)return 1;
-        std::cout<<"Vertices: "<<result.scene->mesh.vertices.size()<<" | indices: "<<result.scene->mesh.indices.size()<<'\n';return 0;
+        std::cout<<"Vertices: "<<result.scene->mesh.vertices.size()<<" | indices: "<<result.scene->mesh.indices.size()<<" | embedded images: "<<result.scene->embedded.size()<<'\n';return 0;
     }
     if(argc==3&&std::string_view(argv[1])=="scene"){
         auto scene=openiw::read_resolved_scene_file(argv[2]);

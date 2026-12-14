@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.12.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.13.0 LANGUAGES C CXX)
 
 include(CTest)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -14,10 +14,20 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.git GIT_TAG 293d4db1b7d0ffee9756d035b9ac6f7431ef8492)
 FetchContent_MakeAvailable(miniz)
-add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp src/retail_world.cpp src/animation.cpp)
+# Bullet collision only; no example applications or GPU compute libraries.
+FetchContent_Declare(bullet GIT_REPOSITORY https://github.com/bulletphysics/bullet3.git GIT_TAG 2c204c49e56ed15ec5fcfa71d199ab6d6570b3f5 SOURCE_SUBDIR openiw-no-root-build)
+# Populate sources without adding the upstream root CMake project.
+FetchContent_MakeAvailable(bullet)
+set(BULLET_PHYSICS_SOURCE_DIR "${bullet_SOURCE_DIR}")
+set(BULLET_VERSION 3.25)
+set(INSTALL_LIBS OFF)
+add_subdirectory("${bullet_SOURCE_DIR}/src/LinearMath" "${bullet_BINARY_DIR}/LinearMath")
+add_subdirectory("${bullet_SOURCE_DIR}/src/BulletCollision" "${bullet_BINARY_DIR}/BulletCollision")
+add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp src/retail_world.cpp src/animation.cpp src/navigation.cpp)
 target_include_directories(openiw_core PUBLIC include)
 target_compile_features(openiw_core PUBLIC cxx_std_20)
-target_link_libraries(openiw_core PRIVATE miniz)
+target_include_directories(openiw_core PRIVATE "${bullet_SOURCE_DIR}/src")
+target_link_libraries(openiw_core PRIVATE miniz BulletCollision LinearMath)
 set_target_properties(openiw_core PROPERTIES CXX_EXTENSIONS OFF)
 
 if(MSVC)
@@ -64,6 +74,9 @@ if(BUILD_TESTING)
     add_executable(openiw_retail_test tests/retail_test.cpp)
     target_link_libraries(openiw_retail_test PRIVATE openiw_core miniz)
     add_test(NAME retail_runtime COMMAND openiw_retail_test)
+    add_executable(openiw_navigation_test tests/navigation_test.cpp)
+    target_link_libraries(openiw_navigation_test PRIVATE openiw_core)
+    add_test(NAME navigation COMMAND openiw_navigation_test)
 endif()
 
 include(cmake/OpenAssetTools.cmake)
@@ -73,6 +86,7 @@ target_link_libraries(openiw-resources PRIVATE openiw_core)
 install(TARGETS openiw-inspect openiw-resources RUNTIME DESTINATION .)
 install(FILES LICENSE NOTICE.md THIRD_PARTY.md DESTINATION .)
 install(FILES "${miniz_SOURCE_DIR}/LICENSE" DESTINATION licenses RENAME miniz-LICENSE)
+install(FILES "${bullet_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME Bullet-LICENSE.txt)
 endif()
 
 option(OPENIW_BUILD_WINDOW "Build SDL3 window prototype" ON)
@@ -100,8 +114,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 12
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.12.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 13
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.13.0
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.openiwengine.mobile
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)

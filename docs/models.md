@@ -37,3 +37,7 @@ The experimental native-geometry preview accepts already-resolved IW3 binary ver
 ## 0.12.0
 
 `openiw-resources zone-world <local.ff>` attempts the restricted direct world loader and prints its diagnostic. `openiw-window --zone-world <local.ff> --data <installation-root>` attempts preview without OIWS or OBJ when supported. The first unhandled top-level asset or unsupported nested field stops the loader. Do not interpret success on the synthetic test layout as proof of retail compatibility. Full original world placement, technique sets, XAnimParts, skinning, and embedded texture pixels remain unsupported. The primary lightmap path uses local IWI lookup and a white fallback. OIWS remains available as a separate diagnostic path.
+
+## 0.13.0 exploration preview
+
+Add `--explore` to a supported GPU preview. On desktop WASD moves the free camera, Q/E changes height, and mouse drag changes view. On touch devices the left control translates and right drag rotates. The camera starts at a fixed preview location outside the normalized geometry; no original spawn points, walking physics or gravity. Collision uses the visible triangle mesh, not original clipMap data. Unsupported direct zone records still fail explicitly. Embedded single-mip BGRA8 images and limited static inline models are supported by the experimental direct loader; no retail world has been verified.

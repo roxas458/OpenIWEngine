@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.13.0 — Advanced Retail World & Gameplay Foundation
+
+- Restricted inline static XModel placement and single-level embedded BGRA8 image decode.
+- Bullet 3.25 collision-only integration, first-person exploration camera and bounded sphere sweeps.
+- Resolved XAnimParts clip metadata reader; no original compressed animation decoding or vertex deformation.
+- Embedded material/lightmap lookup and extended synthetic regression fixtures.
+- No new compilation, tests or original game validation; manual-only CI preserved.
+
 ## 0.12.0 — Retail FastFile Compatibility & Native World Reconstruction
 
 - Chunked bounded FastFile inflation and experimental restricted inline GfxWorld traversal.

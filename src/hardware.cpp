@@ -161,7 +161,7 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     pipeline=SDL_CreateGPUGraphicsPipeline(gpu,&p);
     SDL_ReleaseGPUShader(gpu,vs);SDL_ReleaseGPUShader(gpu,fs);return pipeline!=nullptr;
 }
-bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,bool touch_ui,float stick_x,float stick_y){
+bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,bool touch_ui,float stick_x,float stick_y,const openiw::ExploreCamera* camera){
     auto* cmd=SDL_AcquireGPUCommandBuffer(gpu);if(!cmd)return false;
     SDL_GPUTexture* swap=nullptr;Uint32 w=0,h=0;
     if(!SDL_WaitAndAcquireGPUSwapchainTexture(cmd,window,&swap,&w,&h)){SDL_CancelGPUCommandBuffer(cmd);return false;}
@@ -179,7 +179,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     SDL_GPUDepthStencilTargetInfo d{};d.texture=depth;d.clear_depth=1.f;d.cycle=true;
     d.load_op=SDL_GPU_LOADOP_CLEAR;d.store_op=SDL_GPU_STOREOP_DONT_CARE;
     d.stencil_load_op=SDL_GPU_LOADOP_DONT_CARE;d.stencil_store_op=SDL_GPU_STOREOP_DONT_CARE;
-    auto m=openiw::orbit_matrix(yaw,pitch,float(w)/float(h?h:1),distance);
+    auto m=camera?camera->matrix(float(w)/float(h?h:1)):openiw::orbit_matrix(yaw,pitch,float(w)/float(h?h:1),distance);
     SDL_PushGPUVertexUniformData(cmd,0,m.data(),sizeof(m));
     auto* pass=SDL_BeginGPURenderPass(cmd,&color,1,&d);
     if(!pass){SDL_SubmitGPUCommandBuffer(cmd);return false;}
