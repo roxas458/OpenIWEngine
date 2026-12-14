@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.14.0 — Native Character Controller & World Simulation
+
+- Experimental fixed-step capsule walking controller with gravity, slide contacts and floor start; generated neutral test room.
+- Resolved clipMap triangle reader, MapEnts/entity parser and start-marker metadata; original collision/spawn integration unfinished.
+- Read bounded resolved animation streams and tolerate validated inline world vertex-layer bytes without shading them.
+- SDL3 local WAV preview with lifecycle pause/resume; mobile touch dead zone and conditional walking mode.
+- Indexed Bullet collision mesh storage and synthetic regression tests. No compilation or retail validation; manual-only CI preserved.
+
 ## 0.13.0 — Advanced Retail World & Gameplay Foundation
 
 - Restricted inline static XModel placement and single-level embedded BGRA8 image decode.

@@ -54,3 +54,7 @@ Restricted world, material and image traversal researched from the pinned OpenAs
 
 - Bullet Physics 3.25, https://github.com/bulletphysics/bullet3/tree/2c204c49e56ed15ec5fcfa71d199ab6d6570b3f5 — zlib license for BulletCollision and LinearMath. Original notices retained; no Extras or examples are linked. The source is fetched by CMake at the pinned revision and its LICENSE.txt is included with packages.
 - Embedded image and animation header layout facts researched from the pinned OpenAssetTools schemas and headers. New project code and synthetic fixtures do not contain original game assets.
+
+## 0.14.0
+
+The new preview controller uses the existing pinned Bullet Collision/LinearMath and SDL3 dependencies. Resolved clipMap, MapEnts and XAnimParts layout facts were researched from the pinned OpenAssetTools headers and schemas; original assets are not included. No third-party history or licensing changes.

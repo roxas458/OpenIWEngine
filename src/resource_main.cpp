@@ -2,6 +2,7 @@
 #include "openiw/formats.hpp"
 #include "openiw/zone.hpp"
 #include "openiw/iw3_runtime.hpp"
+#include "openiw/entities.hpp"
 #include <iostream>
 #include <fstream>
 #include <array>
@@ -9,6 +10,17 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="entities"){
+        std::error_code ec;auto size=std::filesystem::file_size(argv[2],ec);
+        if(ec||size>4u*1024u*1024u)return 1;
+        std::string text(static_cast<std::size_t>(size),'\0');
+        std::ifstream in(argv[2],std::ios::binary);
+        if(!in.read(text.data(),static_cast<std::streamsize>(text.size())))return 1;
+        if(!text.empty()&&text.back()==0)text.pop_back();
+        auto entities=openiw::parse_scene_entities(text);
+        if(!entities){std::cerr<<"Invalid entity text\n";return 1;}
+        std::cout<<"Entities: "<<entities->size()<<" | start markers: "<<openiw::scene_starts(*entities).size()<<'\n';return 0;
+    }
     if(argc==3&&std::string_view(argv[1])=="zone-world"){
         auto result=openiw::read_inline_world_fastfile(argv[2]);
         std::cout<<result.diagnostic<<'\n';
@@ -69,6 +81,6 @@ int main(int argc, char** argv) {
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }
-    std::cerr << "Usage: openiw-resources zone-world <file.ff> | scene <file.oiws> | zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
+    std::cerr << "Usage: openiw-resources entities <file.ents> | zone-world <file.ff> | scene <file.oiws> | zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
     return 2;
 }

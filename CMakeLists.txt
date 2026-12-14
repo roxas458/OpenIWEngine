@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.13.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.14.0 LANGUAGES C CXX)
 
 include(CTest)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -23,7 +23,7 @@ set(BULLET_VERSION 3.25)
 set(INSTALL_LIBS OFF)
 add_subdirectory("${bullet_SOURCE_DIR}/src/LinearMath" "${bullet_BINARY_DIR}/LinearMath")
 add_subdirectory("${bullet_SOURCE_DIR}/src/BulletCollision" "${bullet_BINARY_DIR}/BulletCollision")
-add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp src/retail_world.cpp src/animation.cpp src/navigation.cpp)
+add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp src/retail_world.cpp src/animation.cpp src/navigation.cpp src/entities.cpp)
 target_include_directories(openiw_core PUBLIC include)
 target_compile_features(openiw_core PUBLIC cxx_std_20)
 target_include_directories(openiw_core PRIVATE "${bullet_SOURCE_DIR}/src")
@@ -77,6 +77,12 @@ if(BUILD_TESTING)
     add_executable(openiw_navigation_test tests/navigation_test.cpp)
     target_link_libraries(openiw_navigation_test PRIVATE openiw_core)
     add_test(NAME navigation COMMAND openiw_navigation_test)
+    add_executable(openiw_walk_test tests/walk_test.cpp)
+    target_link_libraries(openiw_walk_test PRIVATE openiw_core)
+    add_test(NAME walk_controller COMMAND openiw_walk_test)
+    add_executable(openiw_entities_test tests/entities_test.cpp)
+    target_link_libraries(openiw_entities_test PRIVATE openiw_core)
+    add_test(NAME scene_entities COMMAND openiw_entities_test)
 endif()
 
 include(cmake/OpenAssetTools.cmake)
@@ -114,8 +120,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 13
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.13.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 14
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.14.0
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.openiwengine.mobile
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)
@@ -126,7 +132,7 @@ if(OPENIW_BUILD_WINDOW)
         install(TARGETS openiw-window RUNTIME DESTINATION .)
         install(FILES "${sdl3_SOURCE_DIR}/LICENSE.txt" DESTINATION licenses RENAME SDL3-LICENSE.txt)
     endif()
-    target_sources(openiw-window PRIVATE src/hardware.cpp)
+    target_sources(openiw-window PRIVATE src/hardware.cpp src/audio.cpp)
     set(OPENIW_SHADER_HEADER "${CMAKE_CURRENT_SOURCE_DIR}/generated/mesh_shaders.hpp")
     if(NOT EXISTS "${OPENIW_SHADER_HEADER}")
         find_package(Python3 REQUIRED COMPONENTS Interpreter)

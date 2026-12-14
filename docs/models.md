@@ -41,3 +41,7 @@ The experimental native-geometry preview accepts already-resolved IW3 binary ver
 ## 0.13.0 exploration preview
 
 Add `--explore` to a supported GPU preview. On desktop WASD moves the free camera, Q/E changes height, and mouse drag changes view. On touch devices the left control translates and right drag rotates. The camera starts at a fixed preview location outside the normalized geometry; no original spawn points, walking physics or gravity. Collision uses the visible triangle mesh, not original clipMap data. Unsupported direct zone records still fail explicitly. Embedded single-mip BGRA8 images and limited static inline models are supported by the experimental direct loader; no retail world has been verified.
+
+## 0.14.0 walking preview
+
+Use `openiw-window --navigation-demo` for the generated room, or add `--walk` to a supported imported scene. WASD and left touch move; mouse drag and right touch rotate the view. Gravity applies in preview units and vertical free flight is disabled in walking mode. Start selection uses a floor ray at the preview center and fails explicitly if unavailable. `--explore` retains free camera movement. `--wav <local.wav>` previews a user-provided WAV file. No original player, campaign logic or retail level validation is available.

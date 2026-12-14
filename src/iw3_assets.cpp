@@ -29,6 +29,24 @@ std::optional<AnimInfo> read_resolved_animation(const ZoneArena& a,std::uint32_t
     if(bones&&!a.resolve(u32(*h,48),bones*2))return std::nullopt;
     return AnimInfo{std::move(*n),frames,bones,fps,(*h)[16]!=0};
 }
+std::optional<AnimStreams> read_resolved_animation_streams(const ZoneArena& a,std::uint32_t ptr){
+    auto info=read_resolved_animation(a,ptr);auto h=a.resolve(ptr,88);
+    if(!info||!h||(*h)[17]||u32(*h,84))return std::nullopt;
+    AnimStreams out;out.info=std::move(*info);
+    const std::uint64_t sizes[]={u16(*h,4),2ull*u16(*h,6),4ull*u16(*h,8),2ull*u32(*h,32),u16(*h,10),4ull*u16(*h,12),std::uint64_t(u32(*h,36))*(out.info.frames<256?1:2)};
+    std::size_t total=0;
+    for(unsigned j=0;j<7;++j){
+        if(sizes[j]>16u*1024u*1024u-total)return std::nullopt;
+        if(!sizes[j])continue;
+        auto b=a.resolve(u32(*h,52+4*j),static_cast<std::size_t>(sizes[j]));if(!b)return std::nullopt;
+        out.arrays[j].assign(b->begin(),b->end());total+=static_cast<std::size_t>(sizes[j]);
+    }
+    if(out.info.bones){
+        auto ids=a.resolve(u32(*h,48),out.info.bones*2);if(!ids)return std::nullopt;
+        for(unsigned j=0;j<out.info.bones;++j)out.bone_ids.push_back(static_cast<std::uint16_t>(u16(*ids,j*2)));
+    }
+    return out;
+}
 std::optional<Texture> decode_embedded_image(Span h,Span bytes){
     if(h.size()!=16||h[0]!=1||h[1]!=0||u32(h,8)!=21||u16(h,6)!=1)return std::nullopt;
     auto w=u16(h,2),height=u16(h,4);

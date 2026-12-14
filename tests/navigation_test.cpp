@@ -26,5 +26,9 @@ int main(){
     auto a=arena.append(4,4,anim);if(!a)return 9;
     auto info=read_resolved_animation(arena,ZoneArena::encode(*a));
     if(!info||info->frames!=12||info->fps!=30.f||!info->loop)return 10;
+    auto streams=read_resolved_animation_streams(arena,ZoneArena::encode(*a));
+    if(!streams||streams->info.frames!=12)return 11;
+    anim[4]=1;auto invalid=arena.append(4,4,anim);
+    if(!invalid||read_resolved_animation_streams(arena,ZoneArena::encode(*invalid)))return 12;
     return 0;
 }

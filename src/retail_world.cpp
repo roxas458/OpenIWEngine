@@ -108,7 +108,7 @@ WorldReadResult read_inline_world_zone(Span zone){
        u32(*h,0)!=following||u32(*h,4)!=following||u32(*h,20)!=following||
        u32(*h,52)!=following||u32(*h,660)!=following)return fail("Unsupported world geometry references");
     // Validate all non-supported pointer fields, rather than blindly skipping serialized records.
-    for(unsigned p:{8u,12u,32u,36u,40u,56u,60u,64u,68u,200u,224u,228u,232u,236u,
+    for(unsigned p:{8u,12u,32u,36u,40u,56u,68u,200u,224u,228u,232u,236u,
         240u,244u,248u,252u,256u,260u,296u,300u,304u,308u,312u,316u,320u,324u,
         328u,332u,336u,340u,372u,376u,384u,388u,540u,544u,548u,552u,556u,560u,564u,
         568u,572u,576u,624u,628u,632u,636u,640u,644u,648u,652u,664u,672u,676u,
@@ -169,6 +169,9 @@ WorldReadResult read_inline_world_zone(Span zone){
         }
     }
     auto vx=c.take(std::size_t(vertices)*44);if(!vx)return fail("Truncated inline vertices");
+    const auto layers=u32(*h,60);
+    if(layers>16u*1024u*1024u||u32(*h,64)!=(layers?following:0u))return fail("Unsupported vertex layer reference");
+    if(layers&&!c.take(layers))return fail("Truncated vertex layer data");
     auto v=arena.append(4,4,*vx);if(!v)return fail("World memory budget exceeded");
     for(auto [offset,address]:std::array<std::pair<unsigned,ZoneAddress>,5>{{{0,*n},{4,*b},{20,*i},{52,*v},{660,*s}}})
         if(!arena.patch_word(*root,offset,ZoneArena::encode(address)))return fail("World fixup failed");

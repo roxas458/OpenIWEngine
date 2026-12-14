@@ -15,7 +15,7 @@ int main(){
     using namespace openiw;
     Bytes zone(68);put(zone,8+7*4,96);put(zone,8+8*4,6);put(zone,52,1);put(zone,56,0xffffffffu);put(zone,60,16);put(zone,64,0xffffffffu);
     Bytes world(732);for(unsigned p:{0u,4u,20u,52u,660u})put(world,p,0xffffffffu);
-    put(world,16,3);put(world,24,1);put(world,48,3);put(world,580,1);put(world,668,0xffffffffu);put(world,264,1);put(world,268,0xffffffffu);
+    put(world,16,3);put(world,24,1);put(world,48,3);put(world,60,4);put(world,64,0xffffffffu);put(world,580,1);put(world,668,0xffffffffu);put(world,264,1);put(world,268,0xffffffffu);
     append(zone,world);append(zone,Bytes{'w',0,'b',0,0,0,1,0,2,0});
     Bytes lightrefs(8);put(lightrefs,0,0xffffffffu);append(zone,lightrefs);
     Bytes light(36);put(light,0,3);put(light,24,1,2);put(light,26,1,2);put(light,28,1,2);put(light,32,0xffffffffu);
@@ -39,7 +39,7 @@ int main(){
     append(zone,pv);append(zone,Bytes{0,0,1,0,2,0});
     Bytes verts(132);f(verts,44,2);f(verts,96,2);
     for(unsigned j=0;j<3;++j)put(verts,j*44+16,0xffffffffu);
-    append(zone,verts);
+    append(zone,verts);append(zone,Bytes{1,2,3,4});
     auto result=read_inline_world_zone(zone);
     if(!result.scene||result.scene->mesh.indices.size()!=6||result.scene->mesh.ranges[0].material!="stone"||result.scene->lightmaps.size()!=1||result.scene->lightmaps[0].primary!="light"||result.scene->mesh.ranges[0].lightmap!=0||result.scene->embedded.at("stone").rgba!=Bytes{30,20,10,255})return 1;
     auto bad=zone;put(bad,68+260,1);if(read_inline_world_zone(bad).scene)return 2;

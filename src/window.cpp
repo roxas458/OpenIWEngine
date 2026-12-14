@@ -18,6 +18,7 @@
 #include <sstream>
 #include "openiw/zone.hpp"
 #include "openiw/iw3_runtime.hpp"
+#include "openiw/audio.hpp"
 
 namespace {
 std::atomic_bool suspended{false};
@@ -151,7 +152,7 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;bool explore=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;bool explore=false;bool walk=false;bool demo=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world,wav;
     openiw::NativeGeometryKind native_kind=openiw::NativeGeometryKind::xsurface;
 #if defined(SDL_PLATFORM_ANDROID)
     backend="vulkan";touch_ui=true;
@@ -178,6 +179,9 @@ int main(int argc,char** argv){
         else if(a=="--world-vertices")native_kind=openiw::NativeGeometryKind::gfxworld;
         else if(a=="--texture"&&i+1<argc)explicit_texture=argv[++i];
         else if(a=="--explore")explore=true;
+        else if(a=="--walk"){walk=true;explore=true;}
+        else if(a=="--navigation-demo"){demo=true;walk=true;explore=true;}
+        else if(a=="--wav"&&i+1<argc)wav=argv[++i];
         else if(a=="--touch-ui")touch_ui=true;
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
@@ -191,14 +195,14 @@ int main(int argc,char** argv){
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
     auto asset=openiw::checker_texture();
-    if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
+    if(!demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         std::error_code ec;fs::directory_iterator it(root/"main",ec),end;
         while(!ec&&it!=end){auto p=it->path();if((p.extension()==".obj"||p.extension()==".xmodel_export"||p.extension()==".d3dbsp")&&it->is_regular_file(ec)){model=p;break;}it.increment(ec);}
     }
-    auto mesh=openiw::sample_mesh();bool imported=false;
+    auto mesh=demo?openiw::navigation_demo():openiw::sample_mesh();bool imported=false;
     std::vector<openiw::LightmapNames> scene_lightmaps;
     std::map<std::string,openiw::Texture> embedded;
-    if(!zone_world.empty()){
+    if(demo){imported=true;}else if(!zone_world.empty()){
         auto result=openiw::read_inline_world_fastfile(zone_world);
         if(!result.scene){SDL_Log("%s",result.diagnostic.c_str());SDL_Quit();return 1;}
         mesh=std::move(result.scene->mesh);scene_lightmaps=std::move(result.scene->lightmaps);embedded=std::move(result.scene->embedded);imported=true;
@@ -290,11 +294,22 @@ int main(int argc,char** argv){
         }
     }
     embedded.clear();
-    openiw::SceneCollision collision;openiw::ExploreCamera camera;
-    if(explore&&(texture_only||smoke||!collision.init(mesh))){
-        SDL_Log("Exploration requires a valid static mesh and hardware preview");SDL_Quit();return 1;
+    bool auto_walk=false;
+#if defined(SDL_PLATFORM_ANDROID) || defined(SDL_PLATFORM_IOS)
+    if(!explore&&imported&&!texture_only&&(model.extension()==".d3dbsp"||!scene_file.empty()||!zone_world.empty())){
+        auto_walk=true;explore=true;walk=true;
     }
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.13.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+#endif
+    openiw::SceneCollision collision;openiw::ExploreCamera camera;openiw::WalkController walker;
+    if(explore&&(texture_only||smoke||!collision.init(mesh))){
+        if(auto_walk){walk=explore=false;SDL_Log("Navigation unavailable; using orbit preview");}
+        else {SDL_Log("Exploration requires a valid static mesh and hardware preview");SDL_Quit();return 1;}
+    }
+    if(walk&&!walker.reset(collision)){
+        if(auto_walk){walk=explore=false;SDL_Log("No floor start; using orbit preview");}
+        else {SDL_Log("No supported floor start in preview scene");SDL_Quit();return 1;}
+    }
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.14.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -322,13 +337,15 @@ int main(int argc,char** argv){
     if(hardware_active){mesh=openiw::Mesh{};asset.rgba.clear();asset.rgba.shrink_to_fit();}
     int status=0;float yaw=.45f,pitch=.3f,distance=4.f;openiw::Bytes frame;
     openiw::OrbitInput stick;SDL_FingerID finger=0;
+    PreviewAudio audio;if(!wav.empty()&&!audio.play(wav))SDL_Log("Audio preview unavailable: %s",SDL_GetError());
+    bool audio_paused=false;
     unsigned test_frames=0;Uint64 previous_tick=SDL_GetTicks();
     bool running=gpu||texture; if(!running)status=1;
     while(running){
         SDL_Event e;
         while(SDL_PollEvent(&e)){
             if(e.type==SDL_EVENT_QUIT||e.type==SDL_EVENT_TERMINATING)running=false;
-            if(e.type==SDL_EVENT_FINGER_DOWN&&e.tfinger.x<.4f&&!stick.active){finger=e.tfinger.fingerID;stick.set((e.tfinger.x-.2f)*5.f,(e.tfinger.y-.75f)*5.f);}
+            if(e.type==SDL_EVENT_FINGER_DOWN&&e.tfinger.x<.4f&&e.tfinger.y>.5f&&!stick.active){finger=e.tfinger.fingerID;stick.set((e.tfinger.x-.2f)*5.f,(e.tfinger.y-.75f)*5.f);}
             if(e.type==SDL_EVENT_FINGER_MOTION){
                 if(stick.active&&e.tfinger.fingerID==finger)stick.set((e.tfinger.x-.2f)*5.f,(e.tfinger.y-.75f)*5.f);
                 else {yaw+=e.tfinger.dx*5.f;pitch=std::clamp(pitch+e.tfinger.dy*5.f,-1.3f,1.3f);}
@@ -339,15 +356,16 @@ int main(int argc,char** argv){
             if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_LEFT)yaw-=.15f;if(e.key.key==SDLK_RIGHT)yaw+=.15f;}
         }
         if(!running)break;
-        if(suspended.load()){stick.reset();previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}
+        if(suspended.load()){stick.reset();if(!audio_paused){audio.pause(true);audio_paused=true;}previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}
+        if(audio_paused){audio.pause(false);audio_paused=false;}
         const Uint64 now=SDL_GetTicks();const float dt=float(now-previous_tick)*.001f;previous_tick=now;
         if(explore){
             camera.yaw=-yaw;camera.pitch=-pitch;
             const bool* keys=SDL_GetKeyboardState(nullptr);
-            auto delta=camera.displacement(stick.x+float(keys[SDL_SCANCODE_D])-float(keys[SDL_SCANCODE_A]),
-                -stick.y+float(keys[SDL_SCANCODE_W])-float(keys[SDL_SCANCODE_S]),
-                float(keys[SDL_SCANCODE_E])-float(keys[SDL_SCANCODE_Q]),dt);
-            camera.position=collision.move(camera.position,delta);
+            float side=(std::abs(stick.x)>.12f?stick.x:0.f)+float(keys[SDL_SCANCODE_D])-float(keys[SDL_SCANCODE_A]);
+            float forward=(std::abs(stick.y)>.12f?-stick.y:0.f)+float(keys[SDL_SCANCODE_W])-float(keys[SDL_SCANCODE_S]);
+            if(walk){walker.camera.yaw=camera.yaw;walker.camera.pitch=camera.pitch;walker.update(collision,side,forward,dt);camera=walker.camera;}
+            else {auto delta=camera.displacement(side,forward,float(keys[SDL_SCANCODE_E])-float(keys[SDL_SCANCODE_Q]),dt);camera.position=collision.move(camera.position,delta);}
         }else {yaw+=stick.x*.035f;pitch=std::clamp(pitch+stick.y*.035f,-1.3f,1.3f);}
         yaw=std::remainder(yaw,6.2831853f);
         if(!hardware_active)openiw::render_preview(frame,asset,yaw,pitch);
@@ -360,5 +378,5 @@ int main(int argc,char** argv){
     }
     if(texture)SDL_DestroyTexture(texture);if(renderer)SDL_DestroyRenderer(renderer);
     if(gpu){SDL_WaitForGPUIdle(gpu);hardware.release();gpu_image.release();SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);}
-    SDL_DestroyWindow(window);SDL_SetEventFilter(nullptr,nullptr);SDL_Quit();return status;
+    audio.stop();SDL_DestroyWindow(window);SDL_SetEventFilter(nullptr,nullptr);SDL_Quit();return status;
 }

@@ -25,6 +25,8 @@ struct NativeModel { std::string name; Mesh mesh; std::vector<Bone> bones; };
 struct NativeImage { std::string name; std::uint16_t width{},height{},depth{}; unsigned semantic{},category{}; };
 struct NativeMaterial { std::string name,albedo; std::vector<std::string> images; };
 struct AnimInfo { std::string name; unsigned frames{},bones{}; float fps{}; bool loop{}; };
+struct AnimStreams { AnimInfo info; std::array<Bytes,7> arrays; std::vector<std::uint16_t> bone_ids; };
+std::optional<AnimStreams> read_resolved_animation_streams(const ZoneArena&,std::uint32_t);
 std::optional<AnimInfo> read_resolved_animation(const ZoneArena&,std::uint32_t);
 std::optional<Texture> decode_embedded_image(std::span<const std::uint8_t> header,std::span<const std::uint8_t> payload);
 std::optional<NativeImage> read_resolved_image(const ZoneArena&,std::uint32_t);

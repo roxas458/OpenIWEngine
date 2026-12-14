@@ -2,21 +2,21 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.13.0-blue)
+![Version](https://img.shields.io/badge/version-0.14.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.13.0
+## Version 0.14.0
 
-- Restricted direct GfxWorld traversal now accepts simple inline static model placements and single-level embedded 2D BGRA8 images.
-- Bullet 3.25 static triangle collision and first-person scene exploration using a swept camera sphere.
-- Resolved XAnimParts metadata reader (not compressed animation decoding or skinning).
-- Embedded texture lookup and primary lightmap support, with bounded CPU/GPU resource storage.
-- New synthetic world, image, animation metadata and navigation regression fixtures.
-- Manual-only CI. Compilation, tests and original game compatibility have not been verified.
+- Experimental walking controller: capsule sweeps, gravity, sliding collision, floor start and fixed-step simulation in normalized preview scenes.
+- Generated navigation demo, touch movement dead zone and automatic walking preview for supported mobile scene imports.
+- Resolved clipMap triangle-array and MapEnts readers; entity IDs and start-marker metadata. No retail clipMap integration or original spawn placement.
+- Bounded resolved XAnimParts array reader, optional GfxWorld vertex-layer data traversal, and SDL3 local WAV preview.
+- Shared indexed collision geometry reduces duplicate triangle vertices; synthetic regression fixtures added.
+- Manual-only CI; this revision, original game files and device behavior remain unverified.
 
 ## Build the native foundation
 
@@ -40,6 +40,8 @@ The executable is named `openiw-inspect`. Run with a local installation director
 - `openiw-resources zone <file.ff>` inspects IW3 zone metadata and counts asset types without loading their payloads.
 - `openiw-resources fastfile <file.ff>` recognizes the unsigned IW3 PC header and attempts bounded zlib-prefix inflation.
 - `openiw-window` opens a diagnostic SDL3 window. `--smoke` renders one hidden frame; `--vulkan` and `--metal` request the SDL GPU backend. The default GPU path draws textured indexed geometry; --model accepts OBJ, XMODEL_EXPORT v6 and standalone D3DBSP v22. --texture selects a local IWI. --texture-preview retains the previous CPU texture preview. Add --data <installation-root> to select local resources.
+- Run `openiw-window --navigation-demo` for a generated neutral test room, or add `--walk` to an imported GPU scene. Add `--wav <local.wav>` for audio preview.
+- `openiw-resources entities <file.ents>` validates entity text and counts start markers.
 - Add `--explore` to the GPU scene preview for camera navigation with WASD, Q/E vertical movement, mouse drag or touch input and static triangle collision.
 - Configure `-DOPENIW_BUILD_WINDOW=OFF` for a CLI-only build. Git/network access is required for pinned build dependencies. Install Python 3 and glslangValidator for local window builds, or supply the generated shader header.
 
@@ -70,7 +72,7 @@ See [architecture notes](docs/architecture.md). The native foundation does not l
 | IWI / FastFile | Limited decoding / header recognition |
 | Rendering | Indexed GPU geometry and CPU texture-preview fallback |
 | Audio | Not implemented |
-| Scene navigation | Experimental Bullet collision and first-person camera |
+| Scene navigation | Experimental Bullet collision, first-person camera and walking |
 | Scripting and gameplay runtime | Not implemented |
 | Original campaign compatibility | Not implemented |
 | Windows/Linux CLI | CI configured; see Actions |
@@ -83,4 +85,4 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.13.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.14.0 is unverified until manually compiled and tested.
