@@ -150,7 +150,8 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices;
+    openiw::NativeGeometryKind native_kind=openiw::NativeGeometryKind::xsurface;
 #if defined(SDL_PLATFORM_ANDROID)
     backend="vulkan";touch_ui=true;
 #elif defined(SDL_PLATFORM_APPLE)
@@ -167,6 +168,9 @@ int main(int argc,char** argv){
         else if(a=="--data"&&i+1<argc)data=argv[++i];
         else if(a=="--model"&&i+1<argc)model=argv[++i];
         else if(a=="--zone"&&i+1<argc)zone=argv[++i];
+        else if(a=="--native-vertices"&&i+1<argc)native_vertices=argv[++i];
+        else if(a=="--native-indices"&&i+1<argc)native_indices=argv[++i];
+        else if(a=="--world-vertices")native_kind=openiw::NativeGeometryKind::gfxworld;
         else if(a=="--texture"&&i+1<argc)explicit_texture=argv[++i];
         else if(a=="--touch-ui")touch_ui=true;
         else if(a=="--texture-preview")texture_only=true;else return 2;
@@ -178,15 +182,28 @@ int main(int argc,char** argv){
         auto metadata=openiw::inspect_zone_file(zone);
         if(!metadata){SDL_Log("Unsupported or incomplete zone metadata");SDL_Quit();return 1;}
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
-        if(model.empty()){SDL_Quit();return 0;}
+        if(model.empty()&&native_vertices.empty()){SDL_Quit();return 0;}
     }
     auto asset=openiw::checker_texture();
-    if(model.empty()&&!root.empty()){
+    if(model.empty()&&native_vertices.empty()&&!root.empty()){
         std::error_code ec;fs::directory_iterator it(root/"main",ec),end;
         while(!ec&&it!=end){auto p=it->path();if((p.extension()==".obj"||p.extension()==".xmodel_export"||p.extension()==".d3dbsp")&&it->is_regular_file(ec)){model=p;break;}it.increment(ec);}
     }
     auto mesh=openiw::sample_mesh();bool imported=false;
-    if(!model.empty()){
+    if(!native_vertices.empty()||!native_indices.empty()){
+        auto read=[](const fs::path& path)->std::optional<openiw::Bytes>{
+            std::error_code ec;auto n=fs::file_size(path,ec);
+            if(ec||!n||n>32u*1024u*1024u)return std::nullopt;
+            openiw::Bytes b(static_cast<std::size_t>(n));std::ifstream in(path,std::ios::binary);
+            if(!in.read(reinterpret_cast<char*>(b.data()),static_cast<std::streamsize>(b.size())))return std::nullopt;
+            return b;
+        };
+        auto v=read(native_vertices),i=read(native_indices);
+        if(!v||!i){SDL_Log("Cannot read resolved geometry buffers");SDL_Quit();return 1;}
+        auto result=openiw::read_native_geometry(native_kind,*v,*i);
+        if(!result){SDL_Log("Invalid native geometry buffers");SDL_Quit();return 1;}
+        mesh=std::move(*result);imported=true;
+    }else if(!model.empty()){
         std::error_code ec;
         auto size=fs::file_size(model,ec);
         if(!ec&&size<=128u*1024u*1024u){
@@ -217,7 +234,7 @@ int main(int argc,char** argv){
         materials=material_images(root,mesh);
         SDL_Log("Resolved %zu material textures",materials.size());
     }
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.8.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.9.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;

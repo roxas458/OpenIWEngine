@@ -21,3 +21,7 @@ The new pipeline replaces the sample color shaders with project-owned textured G
 ## 0.8.0
 
 OBJ `usemtl` groups and XMODEL_EXPORT v6 material IDs now create contiguous draw ranges. Each range can bind a separate IWI texture, using the material or exported texture basename for lookup in local loose images and IWD archives. OBJ MTL files are not parsed; full material semantics, blending, original lighting, and multi-layer maps are not implemented. A missing texture uses the checker fallback. An explicit `--texture` overrides all ranges. Standalone BSP retains a single fallback texture because its surface material mapping is not resolved. GPU texture upload is bounded to 64 MiB of material textures plus the fallback; CPU copies are released after successful GPU initialization. The CI fixture is generated geometry with two original synthetic 1x1 textures, not game data.
+
+## 0.9.0
+
+The experimental native-geometry preview accepts already-resolved IW3 binary vertex and index arrays. Use `openiw-window --native-vertices <local-buffer> --native-indices <local-buffer>` for XSurface data, or add `--world-vertices` for a GfxWorld vertex array. The arrays must already be correctly identified and resolved; these options do not locate the buffers in a FastFile. Indices must refer to the supplied vertex array. An optional local IWI texture can be selected with `--texture`. The native buffer path uses a single preview texture; original material links and lightmaps are not yet reconstructed. No game data is shipped.

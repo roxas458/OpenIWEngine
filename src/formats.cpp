@@ -42,14 +42,23 @@ std::optional<Texture> decode_iwi6_bgra(std::span<const std::uint8_t> bytes) {
 
 std::optional<Bytes> inflate_fastfile_bounded(std::span<const std::uint8_t> bytes,std::size_t limit){
     if(!inspect_iw3_fastfile(bytes)||bytes.size()<=12||bytes.size()>128u*1024u*1024u||!limit||limit>128u*1024u*1024u)return std::nullopt;
-    Bytes output(limit);mz_stream stream{};
+    Bytes output;
+    std::array<std::uint8_t,32768> chunk{};
+    mz_stream stream{};
     stream.next_in=bytes.data()+12;stream.avail_in=static_cast<unsigned>(bytes.size()-12);
-    stream.next_out=output.data();stream.avail_out=static_cast<unsigned>(output.size());
     if(mz_inflateInit(&stream)!=MZ_OK)return std::nullopt;
-    const auto rc=mz_inflate(&stream,MZ_FINISH);
-    const auto size=stream.total_out;const auto remaining=stream.avail_in;mz_inflateEnd(&stream);
-    if(rc!=MZ_STREAM_END||remaining)return std::nullopt;
-    output.resize(size);return output;
+    struct End {mz_stream* stream;~End(){mz_inflateEnd(stream);}} guard{&stream};
+    for(;;){
+        stream.next_out=chunk.data();
+        stream.avail_out=static_cast<unsigned>(chunk.size());
+        const auto before=stream.avail_in;
+        const auto rc=mz_inflate(&stream,MZ_NO_FLUSH);
+        const auto n=chunk.size()-stream.avail_out;
+        if(n>limit-output.size()||(rc!=MZ_OK&&rc!=MZ_STREAM_END))return std::nullopt;
+        output.insert(output.end(),chunk.begin(),chunk.begin()+n);
+        if(rc==MZ_STREAM_END){if(stream.avail_in)return std::nullopt;return output;}
+        if(!n&&before==stream.avail_in)return std::nullopt;
+    }
 }
 std::optional<Bytes> inflate_fastfile_prefix(std::span<const std::uint8_t> bytes) {
     if (!inspect_iw3_fastfile(bytes) || bytes.size() <= 12) return std::nullopt;

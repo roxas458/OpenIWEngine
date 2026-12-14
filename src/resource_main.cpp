@@ -8,6 +8,13 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="zone-prefix"){
+        auto result=openiw::deserialize_zone_file(argv[2]);
+        if(!result){std::cerr<<"Invalid or oversized zone\n";return 1;}
+        std::cout<<"Decoded leading RawFile assets: "<<result->named.size()<<"\nNext asset index: "<<result->next_asset<<"\n";
+        for(const auto& item:result->named)std::cout<<item.name<<" ("<<item.payload_size<<" bytes)\n";
+        std::cout<<"Stops at first unsupported asset; no world payload loaded\n";return 0;
+    }
     if(argc==3&&std::string_view(argv[1])=="zone"){
         auto zone=openiw::inspect_zone_file(argv[2]);
         if(!zone){std::cerr<<"Unsupported or incomplete IW3 zone metadata\n";return 1;}
@@ -44,6 +51,6 @@ int main(int argc, char** argv) {
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }
-    std::cerr << "Usage: openiw-resources zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
+    std::cerr << "Usage: openiw-resources zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
     return 2;
 }

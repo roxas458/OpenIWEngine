@@ -42,7 +42,7 @@ std::optional<Mesh> read_iw3_bsp(Span b){
             for(unsigned j=0;j<nv;++j){
                 auto o=std::size_t(first+j)*68;
                 float k=shade(f32(verts,o+12),f32(verts,o+20),-f32(verts,o+16));
-                m.vertices.push_back({f32(verts,o),f32(verts,o+8),-f32(verts,o+4),k,k,k,f32(verts,o+28),f32(verts,o+32)});
+                m.vertices.push_back({f32(verts,o),f32(verts,o+8),-f32(verts,o+4),k*verts[o+24]/255.f,k*verts[o+25]/255.f,k*verts[o+26]/255.f,f32(verts,o+28),f32(verts,o+32)});
             }
             for(unsigned j=0;j<ni;++j){auto idx=u16(inds,2*std::size_t(fi+j));if(idx>=nv)return std::nullopt;m.indices.push_back(start+idx);}
         }

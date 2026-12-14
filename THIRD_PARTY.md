@@ -33,3 +33,7 @@ The current mesh shaders are original project code in shaders/ and src/hardware.
 ## 0.8.0
 
 IW3 zone metadata layout and reference categories researched from the pinned OpenAssetTools source files documented in docs/architecture.md. New parsing and rendering code is independently written; upstream authorship and licenses remain unchanged.
+
+## 0.9.0
+
+The native binary geometry field layout and packed UV representation were researched using the pinned OpenAssetTools IW3_Assets.h and CommonIW3.cpp. RawFile layout was researched using IW3_Assets.h and the corresponding zone code definition. The project implements its own bounded byte-wise decoders; all upstream notices are preserved.

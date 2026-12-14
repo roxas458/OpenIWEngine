@@ -13,6 +13,9 @@ void add_mesh_range(Mesh& mesh,std::uint32_t first,std::string material);
 bool normalize_mesh(Mesh& mesh);
 std::optional<Mesh> read_xmodel_export(std::istream& in);
 std::optional<Mesh> read_iw3_bsp(std::span<const std::uint8_t> bytes);
+enum class NativeGeometryKind { xsurface, gfxworld };
+// Already resolved native little-endian arrays, not a zone pointer walker.
+std::optional<Mesh> read_native_geometry(NativeGeometryKind kind,std::span<const std::uint8_t> vertices,std::span<const std::uint8_t> indices);
 void tint_mesh(Mesh& mesh,const Texture& texture);
 std::array<float,16> orbit_matrix(float yaw,float pitch,float aspect,float distance);
 struct OrbitInput {

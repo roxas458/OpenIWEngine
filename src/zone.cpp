@@ -19,7 +19,7 @@ std::optional<ZoneRef> decode_zone_ref(std::uint32_t raw,const std::array<std::u
     return ZoneRef{ZoneRefKind::block_offset,block,offset};
 }
 std::optional<ZoneCatalog> read_zone_catalog(std::span<const std::uint8_t> b){
-    if(b.size()<60||b.size()>metadata_limit)return std::nullopt;
+    if(b.size()<60)return std::nullopt;
     ZoneCatalog out;out.declared_size=word(b,0);out.external_size=word(b,4);
     std::uint64_t total=0;
     for(unsigned i=0;i<9;++i){out.block_sizes[i]=word(b,8+4*i);total+=out.block_sizes[i];}
@@ -41,7 +41,7 @@ std::optional<ZoneCatalog> read_zone_catalog(std::span<const std::uint8_t> b){
             pos+=std::size_t(end-tail.begin())+1;
         }
     }
-    if(std::size_t(assets)*8>b.size()-pos)return std::nullopt;
+    if(std::size_t(assets)*8>b.size()-pos||pos+std::size_t(assets)*8>metadata_limit)return std::nullopt;
     out.assets.reserve(assets);
     for(unsigned i=0;i<assets;++i){
         auto type=word(b,pos),raw=word(b,pos+4);pos+=8;
@@ -81,5 +81,47 @@ std::optional<ZoneCatalog> inspect_zone_file(const std::filesystem::path& file){
         if(rc==MZ_STREAM_END||(n==0&&before==stream.avail_in))break;
     }
     return read_zone_catalog(prefix);
+}
+
+std::optional<std::span<const std::uint8_t>> resolve_zone_range(const ZoneRef& ref,const ZoneBlocks& blocks,std::size_t length){
+    if(ref.kind!=ZoneRefKind::block_offset||ref.block>=blocks.size())return std::nullopt;
+    const auto block=blocks[ref.block];
+    if(ref.offset>=block.size()||length>block.size()-ref.offset)return std::nullopt;
+    return block.subspan(ref.offset,length);
+}
+std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uint8_t> bytes){
+    if(bytes.size()>128u*1024u*1024u)return std::nullopt;
+    const auto catalog=read_zone_catalog(bytes);
+    if(!catalog)return std::nullopt;
+    ZonePrefixResult out;std::size_t pos=catalog->content_offset;
+    for(const auto& item:catalog->assets){
+        // IW3 RawFile: name pointer, length, buffer pointer, then inline name and buffer.
+        // Never skip unknown asset payloads or guess their serialized size.
+        if(item.type!=31||item.ref.kind!=ZoneRefKind::inline_data)break;
+        if(bytes.size()-pos<12)return std::nullopt;
+        const auto name_ref=word(bytes,pos),length=word(bytes,pos+4),data_ref=word(bytes,pos+8);
+        if(name_ref!=0xffffffffu||data_ref!=0xffffffffu)break;
+        pos+=12;
+        if(length>16u*1024u*1024u)return std::nullopt;
+        auto tail=bytes.subspan(pos,std::min<std::size_t>(bytes.size()-pos,4096));
+        auto end=std::find(tail.begin(),tail.end(),0);
+        if(end==tail.end()||end==tail.begin())return std::nullopt;
+        const auto n=static_cast<std::size_t>(end-tail.begin());
+        std::string name(reinterpret_cast<const char*>(tail.data()),n);pos+=n+1;
+        if(std::size_t(length)+1>bytes.size()-pos||bytes[pos+length]!=0)return std::nullopt;
+        pos+=std::size_t(length)+1;
+        out.named.push_back({item.type,std::move(name),length});++out.next_asset;
+    }
+    out.next_offset=pos;return out;
+}
+std::optional<ZonePrefixResult> deserialize_zone_file(const std::filesystem::path& file){
+    // Diagnostic for smaller zones; no guessing when an unsupported record is encountered.
+    std::error_code ec;const auto size=std::filesystem::file_size(file,ec);
+    if(ec||size<12||size>64u*1024u*1024u)return std::nullopt;
+    Bytes bytes(static_cast<std::size_t>(size));std::ifstream in(file,std::ios::binary);
+    if(!in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return std::nullopt;
+    auto inflated=inflate_fastfile_bounded(bytes,128u*1024u*1024u);
+    if(!inflated)return std::nullopt;
+    return deserialize_zone_prefix(*inflated);
 }
 }

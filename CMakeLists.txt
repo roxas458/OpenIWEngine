@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.8.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.9.0 LANGUAGES C CXX)
 
 include(CTest)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -14,7 +14,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.git GIT_TAG 293d4db1b7d0ffee9756d035b9ac6f7431ef8492)
 FetchContent_MakeAvailable(miniz)
-add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp)
+add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp)
 target_include_directories(openiw_core PUBLIC include)
 target_compile_features(openiw_core PUBLIC cxx_std_20)
 target_link_libraries(openiw_core PRIVATE miniz)
@@ -52,6 +52,9 @@ if(BUILD_TESTING)
     add_executable(openiw_zone_test tests/zone_test.cpp)
     target_link_libraries(openiw_zone_test PRIVATE openiw_core miniz)
     add_test(NAME zone_catalog COMMAND openiw_zone_test)
+    add_executable(openiw_native_geometry_test tests/native_geometry_test.cpp)
+    target_link_libraries(openiw_native_geometry_test PRIVATE openiw_core)
+    add_test(NAME native_geometry COMMAND openiw_native_geometry_test)
 endif()
 
 include(cmake/OpenAssetTools.cmake)
@@ -88,8 +91,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 8
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.8.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 9
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.9.0
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.openiwengine.mobile
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)

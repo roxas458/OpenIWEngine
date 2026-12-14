@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.9.0 — Native Zone Deserialization & World Geometry
+
+- Decode leading inline RawFile records, validate reference spans in caller-supplied blocks.
+- Decode already-resolved IW3 XSurface and GfxWorld vertex/index buffers and preview them with SDL GPU.
+- Incremental bounded inflation and BSP vertex color integration.
+- Disable automatic CI triggers, preserve manual workflow dispatch.
+- Add synthetic unit fixtures; no new build or original FastFile validation performed.
+
 ## 0.8.0 — Native FastFile Runtime & Original World Integration
 
 - Bounded streaming FastFile metadata catalog with block sizes, script strings and serialized reference classification.
