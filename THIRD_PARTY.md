@@ -41,3 +41,7 @@ The native binary geometry field layout and packed UV representation were resear
 ## 0.10.0
 
 PC IW3 layout facts and serialized traversal order were researched from the pinned OpenAssetTools IW3_Assets.h, XModel.txt, GfxWorld.txt and ZoneInputStream.cpp. No upstream source files were imported into the new runtime; existing submodule provenance and licenses remain intact.
+
+## 0.11.0
+
+Resolved asset layout research uses the pinned OpenAssetTools IW3_Assets.h and XModel zone schema. The new scene container, parsers and dual-sampler shaders are project code. Upstream attribution remains intact.

@@ -23,6 +23,7 @@ std::optional<std::string> name_at(const ZoneArena& arena,std::uint32_t ref){
     }return std::nullopt;
 }
 std::string material_name(const ZoneArena& arena,std::uint32_t ref){
+    if(auto material=read_resolved_material(arena,ref))return material->albedo.empty()?material->name:material->albedo;
     if(auto record=arena.resolve(ref,4))if(auto name=name_at(arena,u32(*record,0)))return *name;
     return {};
 }
@@ -85,7 +86,8 @@ std::optional<NativeModel> read_resolved_xmodel(const ZoneArena& arena,std::uint
     auto surfaces=arena.resolve(u32(*h,32),std::size_t(count)*surface_header);
     if(!surfaces)return std::nullopt;
     auto materials=arena.resolve(u32(*h,36),std::size_t(count)*4);
-    NativeModel out{std::move(*name),{}};
+    NativeModel out{std::move(*name),{},{}};
+    if((*h)[4]){auto bones=read_resolved_skeleton(arena,model_ref);if(!bones)return std::nullopt;out.bones=std::move(*bones);}
     for(unsigned i=first;i<first+n;++i){
         auto s=surfaces->subspan(i*surface_header,surface_header);
         auto v=arena.resolve(u32(s,28),std::size_t(u16(s,2))*32);
@@ -169,18 +171,31 @@ std::optional<NativeModel> read_inline_xmodel_zone(Span zone){
     auto pos=prefix->next_offset;
     auto take=[&](std::size_t n)->std::optional<Span>{if(pos>zone.size()||n>zone.size()-pos)return std::nullopt;auto s=zone.subspan(pos,n);pos+=n;return s;};
     auto h=take(model_header);if(!h)return std::nullopt;
-    // Strict initial subset: static, no skeleton, auxiliary collision or external material objects.
-    if(u32(*h,0)!=inline_ref||(*h)[4]||(*h)[5]||!(*h)[6]||u32(*h,32)!=inline_ref||
-       u32(*h,36)!=0||u32(*h,152)||u32(*h,156)||u32(*h,164)||u32(*h,212)||u32(*h,216))return std::nullopt;
-    for(unsigned p=8;p<32;p+=4)if(u32(*h,p))return std::nullopt;
+    // Strict subset: static geometry, optionally one root bone; no skinning or external objects.
+    const unsigned bones=(*h)[4],roots=(*h)[5];
+    if(u32(*h,0)!=inline_ref||bones>1||roots!=bones||!(*h)[6]||u32(*h,32)!=inline_ref||
+       (u32(*h,36)!=0&&u32(*h,36)!=inline_ref)||u32(*h,152)||u32(*h,156)||u32(*h,212)||u32(*h,216))return std::nullopt;
+    for(unsigned p:{12u,16u,20u})if(u32(*h,p))return std::nullopt;
+    for(unsigned p:{8u,24u,28u,164u})if(u32(*h,p)!=(bones?inline_ref:0u))return std::nullopt;
     const unsigned count=(*h)[6],lods=u16(*h,196),first=u16(*h,46),n=u16(*h,44);
     if(!lods||lods>4||!n||first+n>count)return std::nullopt;
     auto tail=zone.subspan(pos,std::min<std::size_t>(zone.size()-pos,4096));
     auto end=std::find(tail.begin(),tail.end(),0);
     if(end==tail.end()||end==tail.begin())return std::nullopt;
     auto length=static_cast<std::size_t>(end-tail.begin());
-    NativeModel result{std::string(reinterpret_cast<const char*>(tail.data()),length),{}};
-    auto name=take(length+1);auto surfaces=take(std::size_t(count)*surface_header);
+    NativeModel result{std::string(reinterpret_cast<const char*>(tail.data()),length),{},{}};
+    auto name=take(length+1);
+    if(bones){
+        auto id=take(2),classification=take(1),matrix=take(32);
+        if(!id||!classification||!matrix)return std::nullopt;
+        Bone bone;bone.script_name=static_cast<std::uint16_t>(u16(*id,0));
+        for(unsigned j=0;j<4;++j)bone.rotation[j]=std::bit_cast<float>(u32(*matrix,4*j));
+        for(unsigned j=0;j<3;++j)bone.translation[j]=std::bit_cast<float>(u32(*matrix,16+4*j));
+        for(auto x:bone.rotation)if(!std::isfinite(x))return std::nullopt;
+        for(auto x:bone.translation)if(!std::isfinite(x))return std::nullopt;
+        result.bones.push_back(bone);
+    }
+    auto surfaces=take(std::size_t(count)*surface_header);
     if(!name||!surfaces)return std::nullopt;
     // The stream stores the full surface header array, then each surface's nested data.
     std::uint64_t vertex_bytes=0,index_bytes=0;
@@ -196,6 +211,11 @@ std::optional<NativeModel> read_inline_xmodel_zone(Span zone){
         if(!v||!t)return std::nullopt;
         if(i>=first&&i<first+n&&!surface_geometry(result.mesh,s,*v,*t,{}))return std::nullopt;
     }
+    if(u32(*h,36)==inline_ref){
+        auto refs=take(std::size_t(count)*4);if(!refs)return std::nullopt;
+        for(unsigned i=0;i<count;++i)if(u32(*refs,4*i))return std::nullopt;
+    }
+    if(bones&&!take(40))return std::nullopt;
     if(!normalize_mesh(result.mesh))return std::nullopt;
     return result;
 }

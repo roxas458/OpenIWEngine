@@ -1,5 +1,5 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.10.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.11.0 LANGUAGES C CXX)
 
 include(CTest)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
@@ -14,7 +14,7 @@ set(BUILD_SHARED_LIBS OFF CACHE BOOL "" FORCE)
 set(CMAKE_POLICY_VERSION_MINIMUM 3.5)
 FetchContent_Declare(miniz GIT_REPOSITORY https://github.com/richgel999/miniz.git GIT_TAG 293d4db1b7d0ffee9756d035b9ac6f7431ef8492)
 FetchContent_MakeAvailable(miniz)
-add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp)
+add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp)
 target_include_directories(openiw_core PUBLIC include)
 target_compile_features(openiw_core PUBLIC cxx_std_20)
 target_link_libraries(openiw_core PRIVATE miniz)
@@ -58,6 +58,9 @@ if(BUILD_TESTING)
     add_executable(openiw_iw3_runtime_test tests/iw3_runtime_test.cpp)
     target_link_libraries(openiw_iw3_runtime_test PRIVATE openiw_core miniz)
     add_test(NAME iw3_runtime COMMAND openiw_iw3_runtime_test)
+    add_executable(openiw_scene_test tests/scene_test.cpp)
+    target_link_libraries(openiw_scene_test PRIVATE openiw_core)
+    add_test(NAME scene_runtime COMMAND openiw_scene_test)
 endif()
 
 include(cmake/OpenAssetTools.cmake)
@@ -94,8 +97,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 10
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.10.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 11
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.11.0
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.openiwengine.mobile
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)

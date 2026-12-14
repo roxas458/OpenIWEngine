@@ -10,19 +10,19 @@ namespace {
 const char* msl=R"MSL(
 #include <metal_stdlib>
 using namespace metal;
-struct In {float3 p [[attribute(0)]];float3 c [[attribute(1)]];float2 uv [[attribute(2)]];};
-struct Out {float4 p [[position]];float3 c;float2 uv;};
+struct In {float3 p [[attribute(0)]];float3 c [[attribute(1)]];float2 uv [[attribute(2)]];float2 lm [[attribute(3)]];};
+struct Out {float4 p [[position]];float3 c;float2 uv;float2 lm;};
 vertex Out mesh_vs(In in [[stage_in]],constant float4x4& m [[buffer(0)]]) {
-    Out o;o.p=m*float4(in.p,1);o.c=in.c;o.uv=in.uv;return o;
+    Out o;o.p=m*float4(in.p,1);o.c=in.c;o.uv=in.uv;o.lm=in.lm;return o;
 }
-fragment float4 mesh_fs(Out in [[stage_in]],texture2d<float> tex [[texture(0)]],sampler smp [[sampler(0)]]) {
-    return float4(tex.sample(smp,in.uv).rgb*in.c,1);
+fragment float4 mesh_fs(Out in [[stage_in]],texture2d<float> tex [[texture(0)]],sampler smp [[sampler(0)]],texture2d<float> light [[texture(1)]],sampler ls [[sampler(1)]]) {
+    return float4(tex.sample(smp,in.uv).rgb*in.c*light.sample(ls,in.lm).rgb,1);
 }
 )MSL";
 SDL_GPUShader* shader(SDL_GPUDevice* gpu,bool vertex){
     SDL_GPUShaderCreateInfo info{};
     info.stage=vertex?SDL_GPU_SHADERSTAGE_VERTEX:SDL_GPU_SHADERSTAGE_FRAGMENT;
-    info.num_uniform_buffers=vertex?1:0;info.num_samplers=vertex?0:1;
+    info.num_uniform_buffers=vertex?1:0;info.num_samplers=vertex?0:2;
     if(SDL_GetGPUShaderFormats(gpu)&SDL_GPU_SHADERFORMAT_MSL){
         info.format=SDL_GPU_SHADERFORMAT_MSL;info.code=reinterpret_cast<const Uint8*>(msl);
         info.code_size=std::strlen(msl);info.entrypoint=vertex?"mesh_vs":"mesh_fs";
@@ -63,7 +63,7 @@ bool upload_image(SDL_GPUDevice* gpu,SDL_GPUTexture* dst,const openiw::Texture& 
     bool ok=SDL_SubmitGPUCommandBuffer(cmd);SDL_ReleaseGPUTransferBuffer(gpu,transfer);return ok;
 }
 }
-bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image,const std::map<std::string,openiw::Texture>& materials){
+bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image,const std::map<std::string,openiw::Texture>& materials,const std::map<unsigned,openiw::Texture>& lightmaps){
     gpu=device;if(mesh.vertices.empty()||mesh.indices.empty())return false;
     count=static_cast<Uint32>(mesh.indices.size());
     SDL_GPUBufferCreateInfo vb{};vb.usage=SDL_GPU_BUFFERUSAGE_VERTEX;vb.size=static_cast<Uint32>(mesh.vertices.size()*sizeof(openiw::Vertex));
@@ -89,23 +89,36 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
         if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);continue;}
         budget-=source.rgba.size();material_textures.push_back(texture);uploaded.emplace(name,texture);
     }
+    std::map<unsigned,SDL_GPUTexture*> uploaded_light;
+    sample.address_mode_u=sample.address_mode_v=sample.address_mode_w=SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
+    light_sampler=SDL_CreateGPUSampler(gpu,&sample);
+    if(!light_sampler)return false;
+    for(const auto& [slot,source]:lightmaps){
+        if(slot>=255||!source.width||!source.height||source.rgba.size()!=std::size_t(source.width)*source.height*4||source.rgba.size()>budget)continue;
+        tex.width=source.width;tex.height=source.height;
+        auto* texture=SDL_CreateGPUTexture(gpu,&tex);
+        if(!texture)continue;
+        if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);continue;}
+        budget-=source.rgba.size();material_textures.push_back(texture);uploaded_light.emplace(slot,texture);
+    }
+    openiw::Texture white{1,1,{255,255,255,255}};
+    tex.width=tex.height=1;
+    ui_white=SDL_CreateGPUTexture(gpu,&tex);
+    if(!ui_white||!upload_image(gpu,ui_white,white))return false;
     Uint32 expected=0;
     for(const auto& range:mesh.ranges){
         if(range.first!=expected||range.count%3||range.count>count-expected)return false;
         auto it=uploaded.find(range.material);
         auto* bound=it==uploaded.end()?albedo:it->second;
-        // Current shader has only one albedo sampler; adjacent ranges with the same
-        // binding can share a draw. Revisit this when lightmaps/material states are bound.
-        if(!batches.empty()&&batches.back().texture==bound&&batches.back().first+batches.back().count==range.first)
+        auto lm=uploaded_light.find(range.lightmap);
+        auto* light=lm==uploaded_light.end()?ui_white:lm->second;
+        if(!batches.empty()&&batches.back().texture==bound&&batches.back().light==light&&batches.back().first+batches.back().count==range.first)
             batches.back().count+=range.count;
-        else batches.push_back({range.first,range.count,bound});
+        else batches.push_back({range.first,range.count,bound,light});
         expected+=range.count;
     }
-    if(batches.empty())batches.push_back({0,count,albedo});
+    if(batches.empty())batches.push_back({0,count,albedo,ui_white});
     else if(expected!=count)return false;
-    openiw::Texture white{1,1,{255,255,255,255}};
-    tex.width=tex.height=1;
-    ui_white=SDL_CreateGPUTexture(gpu,&tex);
     std::vector<openiw::Vertex> ui;
     constexpr unsigned slices=32;
     auto point=[](float a,float r,float shade){return openiw::Vertex{std::cos(a)*r,std::sin(a)*r,0.f,shade,shade,shade,.5f,.5f};};
@@ -119,17 +132,18 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     }
     SDL_GPUBufferCreateInfo ub{};ub.usage=SDL_GPU_BUFFERUSAGE_VERTEX;ub.size=static_cast<Uint32>(ui.size()*sizeof(openiw::Vertex));
     ui_vertices=SDL_CreateGPUBuffer(gpu,&ub);
-    if(!ui_white||!ui_vertices||!upload_image(gpu,ui_white,white)||!upload(gpu,ui_vertices,ui.data(),ub.size))return false;
+    if(!ui_vertices||!upload(gpu,ui_vertices,ui.data(),ub.size))return false;
     auto* vs=shader(gpu,true);auto* fs=shader(gpu,false);
     if(!vs||!fs){if(vs)SDL_ReleaseGPUShader(gpu,vs);if(fs)SDL_ReleaseGPUShader(gpu,fs);return false;}
     SDL_GPUVertexBufferDescription desc{};desc.pitch=sizeof(openiw::Vertex);desc.input_rate=SDL_GPU_VERTEXINPUTRATE_VERTEX;
-    SDL_GPUVertexAttribute attrs[3]{};
+    SDL_GPUVertexAttribute attrs[4]{};
     attrs[0].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;
     attrs[1].location=1;attrs[1].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;attrs[1].offset=offsetof(openiw::Vertex,r);
     attrs[2].location=2;attrs[2].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;attrs[2].offset=offsetof(openiw::Vertex,u);
+    attrs[3].location=3;attrs[3].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;attrs[3].offset=offsetof(openiw::Vertex,light_u);
     SDL_GPUColorTargetDescription color{};color.format=SDL_GetGPUSwapchainTextureFormat(gpu,window);
     SDL_GPUGraphicsPipelineCreateInfo p{};p.vertex_shader=vs;p.fragment_shader=fs;
-    p.vertex_input_state={&desc,1,attrs,3};p.primitive_type=SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
+    p.vertex_input_state={&desc,1,attrs,4};p.primitive_type=SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     p.rasterizer_state.cull_mode=SDL_GPU_CULLMODE_NONE;p.multisample_state.sample_count=SDL_GPU_SAMPLECOUNT_1;
     p.depth_stencil_state.enable_depth_test=true;p.depth_stencil_state.enable_depth_write=true;
     p.depth_stencil_state.compare_op=SDL_GPU_COMPAREOP_LESS_OR_EQUAL;
@@ -163,9 +177,9 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     SDL_GPUBufferBinding vb{vertices,0},ib{indices,0};
     SDL_BindGPUGraphicsPipeline(pass,pipeline);SDL_BindGPUVertexBuffers(pass,0,&vb,1);
     SDL_BindGPUIndexBuffer(pass,&ib,SDL_GPU_INDEXELEMENTSIZE_32BIT);
-    SDL_GPUTexture* previous=nullptr;
+    SDL_GPUTexture* previous=nullptr;SDL_GPUTexture* previous_light=nullptr;
     for(const auto& batch:batches){
-        if(previous!=batch.texture){SDL_GPUTextureSamplerBinding binding{batch.texture,sampler};SDL_BindGPUFragmentSamplers(pass,0,&binding,1);previous=batch.texture;}
+        if(previous!=batch.texture||previous_light!=batch.light){SDL_GPUTextureSamplerBinding bindings[2]={{batch.texture,sampler},{batch.light,light_sampler}};SDL_BindGPUFragmentSamplers(pass,0,bindings,2);previous=batch.texture;previous_light=batch.light;}
         SDL_DrawGPUIndexedPrimitives(pass,batch.count,1,batch.first,0,0);
     }
     SDL_EndGPURenderPass(pass);
@@ -175,7 +189,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
         if(!ui_pass){SDL_SubmitGPUCommandBuffer(cmd);return false;}
         SDL_BindGPUGraphicsPipeline(ui_pass,pipeline);
         SDL_GPUBufferBinding ui_binding{ui_vertices,0};SDL_BindGPUVertexBuffers(ui_pass,0,&ui_binding,1);
-        SDL_GPUTextureSamplerBinding white_binding{ui_white,sampler};SDL_BindGPUFragmentSamplers(ui_pass,0,&white_binding,1);
+        SDL_GPUTextureSamplerBinding white_binding[2]={{ui_white,sampler},{ui_white,light_sampler}};SDL_BindGPUFragmentSamplers(ui_pass,0,white_binding,2);
         const float aspect=float(w)/float(h?h:1);
         const float radius=.17f,rx=radius/std::max(.1f,aspect);
         const std::array<float,16> ring{rx,0,0,0,0,radius,0,0,0,0,1,0,-.6f,-.5f,.1f,1};
@@ -197,8 +211,9 @@ void HardwareMesh::release(){
     if(ui_white)SDL_ReleaseGPUTexture(gpu,ui_white);
     if(ui_vertices)SDL_ReleaseGPUBuffer(gpu,ui_vertices);
     if(sampler)SDL_ReleaseGPUSampler(gpu,sampler);
+    if(light_sampler)SDL_ReleaseGPUSampler(gpu,light_sampler);
     if(vertices)SDL_ReleaseGPUBuffer(gpu,vertices);
     if(indices)SDL_ReleaseGPUBuffer(gpu,indices);
     if(pipeline)SDL_ReleaseGPUGraphicsPipeline(gpu,pipeline);
-    depth=albedo=ui_white=nullptr;sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;
+    depth=albedo=ui_white=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;
 }

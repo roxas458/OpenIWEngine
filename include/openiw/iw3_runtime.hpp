@@ -19,7 +19,13 @@ public:
     [[nodiscard]] ZoneBlocks views() const;
     static std::uint32_t encode(ZoneAddress address);
 };
-struct NativeModel { std::string name; Mesh mesh; };
+struct Bone { std::uint16_t script_name{}; int parent{-1}; std::array<float,4> rotation{}; std::array<float,3> translation{}; };
+struct NativeModel { std::string name; Mesh mesh; std::vector<Bone> bones; };
+struct NativeImage { std::string name; std::uint16_t width{},height{},depth{}; unsigned semantic{},category{}; };
+struct NativeMaterial { std::string name,albedo; std::vector<std::string> images; };
+std::optional<NativeImage> read_resolved_image(const ZoneArena&,std::uint32_t);
+std::optional<NativeMaterial> read_resolved_material(const ZoneArena&,std::uint32_t);
+std::optional<std::vector<Bone>> read_resolved_skeleton(const ZoneArena&,std::uint32_t);
 struct WorldSurface { std::uint32_t first_vertex{},vertex_count{},first_index{},index_count{},material_ref{}; std::uint8_t lightmap{}; };
 // Resolved block interface. No layout guessing or host ABI reinterpret_cast.
 std::optional<NativeModel> read_resolved_xmodel(const ZoneArena& arena,std::uint32_t model_ref,bool normalize=true);
@@ -28,6 +34,12 @@ std::optional<std::vector<LightmapNames>> read_resolved_lightmaps(const ZoneAren
 // Explicit resolved static placement records; caller is responsible for identifying the array.
 bool append_resolved_static_instance(Mesh& world,const ZoneArena& arena,std::uint32_t instance_ref);
 std::optional<Mesh> read_resolved_gfxworld(const ZoneArena& arena,std::uint32_t world_ref,std::uint32_t surfaces_ref,bool normalize=true);
+struct SceneSpec {
+    std::uint32_t world{},surfaces{},instances{},instance_count{},lightmaps{},lightmap_count{};
+};
+struct NativeScene { Mesh mesh; std::vector<LightmapNames> lightmaps; };
+std::optional<NativeScene> assemble_resolved_scene(const ZoneArena&,const SceneSpec&);
+std::optional<NativeScene> read_resolved_scene_file(const std::filesystem::path& file);
 std::optional<NativeModel> read_inline_xmodel_fastfile(const std::filesystem::path& file);
 std::optional<NativeModel> read_inline_xmodel_zone(std::span<const std::uint8_t> zone);
 }

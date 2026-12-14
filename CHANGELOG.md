@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.11.0 — Advanced Native Asset Deserialization & World Assembly
+
+- Resolved skeleton and base-pose metadata; limited inline XModel root-bone support.
+- Material/GfxImage albedo dependency reader and resolved scene assembly with static instances.
+- OIWS diagnostic container and CLI preview.
+- Two-sampler Vulkan/Metal shaders with primary lightmap UV and white fallback.
+- Add synthetic scene tests; builds remain manual-only and unverified.
+- No complete retail zone traversal, animation/skinning or verified original level load.
+
 ## 0.10.0 — Native XModel & GfxWorld Runtime
 
 - Bounded aligned zone block arena and direct serialized-reference alias resolution.

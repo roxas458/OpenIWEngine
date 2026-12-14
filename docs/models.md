@@ -29,3 +29,7 @@ The experimental native-geometry preview accepts already-resolved IW3 binary ver
 ## 0.10.0 direct binary experiment
 
 `openiw-resources zone-model <local.ff>` attempts the restricted direct XModel loader. `openiw-window --zone-model <local.ff>` attempts to render the resulting mesh without an OBJ conversion. Unsupported layouts fail explicitly, rather than silently showing a test cube. This path is not a general retail XModel loader. Resolved GfxWorld and static instance APIs are separate building blocks, not a complete FastFile-to-world workflow. Material names remain hints to the existing IWI resolver; lightmap metadata is not rendered. No original game fixtures or new builds have been tested.
+
+## 0.11.0 scene preview
+
+`openiw-window --scene <local.oiws> --data <installation-root>` assembles a scene from already reconstructed logical blocks. Optional `--lightmap <local.iwi>` overrides the primary lightmap for all draw ranges for diagnostics. The OIWS format is project-specific, not supplied by the game. It requires external reconstruction of the blocks and the scene references; no general exporter from retail FastFile is implemented. See docs/resolved-scene.md. Original textures are resolved by local IWI names where available. Skinning, secondary lightmaps, original material state and full world traversal remain unsupported.
