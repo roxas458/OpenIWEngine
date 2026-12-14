@@ -1,0 +1,5 @@
+# Modding SDK architecture — design only
+
+The proposed SDK is separate from the retail compatibility layer. Existing VFS mount order is the initial extension boundary; later IWD mounts override earlier paths. Preserve immutable base resources and use explicit user-selected mod packages with manifest IDs, versions, dependencies and deterministic load order. Reject malformed archives and unknown resource references; retain resource provenance in diagnostics. Do not execute arbitrary native plugin binaries or scripts in the asset loader. Future scripting and plugin interfaces require separate sandboxing, capability boundaries, API versioning and platform policy review, particularly on mobile.
+
+Planned public interfaces: resource lookup by typed identifier, read-only asset views, material/texture replacement, static scene resources and editor/export tooling. The current ZoneArena and native geometry APIs are internal experimental components, not stable SDK ABI. No GSC/Lua runtime, mod manager, public plugin ABI or original-mod compatibility is implemented. No game assets are bundled.

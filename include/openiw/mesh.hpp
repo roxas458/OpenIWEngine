@@ -4,8 +4,8 @@
 #include <istream>
 #include <array>
 namespace openiw {
-struct Vertex { float x,y,z,r,g,b; float u{},v{}; };
-struct MeshRange { std::uint32_t first{},count{}; std::string material; };
+struct Vertex { float x,y,z,r,g,b; float u{},v{}; float light_u{},light_v{}; };
+struct MeshRange { std::uint32_t first{},count{}; std::string material; std::uint8_t lightmap{255}; };
 struct Mesh { std::vector<Vertex> vertices; std::vector<std::uint32_t> indices; std::string texture_name; std::vector<MeshRange> ranges; };
 Mesh sample_mesh();
 std::optional<Mesh> read_obj(std::istream& in);
@@ -15,6 +15,7 @@ std::optional<Mesh> read_xmodel_export(std::istream& in);
 std::optional<Mesh> read_iw3_bsp(std::span<const std::uint8_t> bytes);
 enum class NativeGeometryKind { xsurface, gfxworld };
 // Already resolved native little-endian arrays, not a zone pointer walker.
+std::optional<Mesh> read_native_geometry_raw(NativeGeometryKind kind,std::span<const std::uint8_t> vertices,std::span<const std::uint8_t> indices);
 std::optional<Mesh> read_native_geometry(NativeGeometryKind kind,std::span<const std::uint8_t> vertices,std::span<const std::uint8_t> indices);
 void tint_mesh(Mesh& mesh,const Texture& texture);
 std::array<float,16> orbit_matrix(float yaw,float pitch,float aspect,float distance);

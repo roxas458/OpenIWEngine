@@ -16,7 +16,7 @@ float half(std::uint16_t h){
     return h&0x8000?-value:value;
 }
 }
-std::optional<Mesh> read_native_geometry(NativeGeometryKind kind,Span vertices,Span indices){
+std::optional<Mesh> read_native_geometry_raw(NativeGeometryKind kind,Span vertices,Span indices){
     const bool world=kind==NativeGeometryKind::gfxworld;
     const std::size_t stride=world?44:32;
     if(vertices.empty()||vertices.size()%stride||indices.empty()||indices.size()%6||
@@ -26,15 +26,20 @@ std::optional<Mesh> read_native_geometry(NativeGeometryKind kind,Span vertices,S
         // Native GfxPackedVertex and GfxWorldVertex share position and RGBA fields.
         Vertex v{f32(vertices,p),f32(vertices,p+8),-f32(vertices,p+4),
             vertices[p+16]/255.f,vertices[p+17]/255.f,vertices[p+18]/255.f};
-        if(world){v.u=f32(vertices,p+20);v.v=f32(vertices,p+24);}
+        if(world){v.u=f32(vertices,p+20);v.v=f32(vertices,p+24);v.light_u=f32(vertices,p+28);v.light_v=f32(vertices,p+32);}
         else {v.u=half(u16(vertices,p+22));v.v=half(u16(vertices,p+20));}
+        if(!std::isfinite(v.x)||!std::isfinite(v.y)||!std::isfinite(v.z)||!std::isfinite(v.u)||!std::isfinite(v.v)||!std::isfinite(v.light_u)||!std::isfinite(v.light_v))return std::nullopt;
         out.vertices.push_back(v);
     }
     for(std::size_t p=0;p<indices.size();p+=2){
         const auto index=u16(indices,p);if(index>=out.vertices.size())return std::nullopt;
         out.indices.push_back(index);
     }
-    if(!normalize_mesh(out))return std::nullopt;
+    return out;
+}
+std::optional<Mesh> read_native_geometry(NativeGeometryKind kind,Span vertices,Span indices){
+    auto out=read_native_geometry_raw(kind,vertices,indices);
+    if(!out||!normalize_mesh(*out))return std::nullopt;
     return out;
 }
 }

@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.10.0 — Native XModel & GfxWorld Runtime
+
+- Bounded aligned zone block arena and direct serialized-reference alias resolution.
+- Resolved XModel/XSurface LOD and GfxWorld surface readers with material name hints.
+- Strict experimental direct FastFile decoder for leading inline skeleton-free/material-free XModel records.
+- Explicit static instance transforms and lightmap image name / UV metadata.
+- Adjacent same-texture GPU draw-batch coalescing; modding SDK architecture notes.
+- Add synthetic runtime tests; automatic builds remain disabled, retail assets and all platforms unverified for this version.
+
 ## 0.9.0 — Native Zone Deserialization & World Geometry
 
 - Decode leading inline RawFile records, validate reference spans in caller-supplied blocks.

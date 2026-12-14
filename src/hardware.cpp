@@ -93,7 +93,12 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     for(const auto& range:mesh.ranges){
         if(range.first!=expected||range.count%3||range.count>count-expected)return false;
         auto it=uploaded.find(range.material);
-        batches.push_back({range.first,range.count,it==uploaded.end()?albedo:it->second});
+        auto* bound=it==uploaded.end()?albedo:it->second;
+        // Current shader has only one albedo sampler; adjacent ranges with the same
+        // binding can share a draw. Revisit this when lightmaps/material states are bound.
+        if(!batches.empty()&&batches.back().texture==bound&&batches.back().first+batches.back().count==range.first)
+            batches.back().count+=range.count;
+        else batches.push_back({range.first,range.count,bound});
         expected+=range.count;
     }
     if(batches.empty())batches.push_back({0,count,albedo});

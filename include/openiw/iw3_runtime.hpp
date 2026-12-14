@@ -1,0 +1,33 @@
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "openiw/mesh.hpp"
+#include "openiw/zone.hpp"
+#include <map>
+namespace openiw {
+struct ZoneAddress { unsigned block{}; std::uint32_t offset{}; };
+// Bounded, lazily populated logical IW3 blocks. Serialized offsets are not host pointers.
+class ZoneArena {
+    std::array<std::uint32_t,9> sizes_{};
+    std::array<Bytes,9> data_;
+    std::map<std::uint32_t,std::uint32_t> aliases_;
+    std::size_t budget_{},used_{};
+public:
+    explicit ZoneArena(std::array<std::uint32_t,9> sizes,std::size_t budget=128u*1024u*1024u):sizes_(sizes),budget_(budget){}
+    std::optional<ZoneAddress> append(unsigned block,std::size_t alignment,std::span<const std::uint8_t> bytes);
+    std::optional<std::span<const std::uint8_t>> resolve(std::uint32_t serialized,std::size_t length) const;
+    bool alias(std::uint32_t from,std::uint32_t to);
+    [[nodiscard]] ZoneBlocks views() const;
+    static std::uint32_t encode(ZoneAddress address);
+};
+struct NativeModel { std::string name; Mesh mesh; };
+struct WorldSurface { std::uint32_t first_vertex{},vertex_count{},first_index{},index_count{},material_ref{}; std::uint8_t lightmap{}; };
+// Resolved block interface. No layout guessing or host ABI reinterpret_cast.
+std::optional<NativeModel> read_resolved_xmodel(const ZoneArena& arena,std::uint32_t model_ref,bool normalize=true);
+struct LightmapNames { std::string primary,secondary; };
+std::optional<std::vector<LightmapNames>> read_resolved_lightmaps(const ZoneArena& arena,std::uint32_t array_ref,std::uint32_t count);
+// Explicit resolved static placement records; caller is responsible for identifying the array.
+bool append_resolved_static_instance(Mesh& world,const ZoneArena& arena,std::uint32_t instance_ref);
+std::optional<Mesh> read_resolved_gfxworld(const ZoneArena& arena,std::uint32_t world_ref,std::uint32_t surfaces_ref,bool normalize=true);
+std::optional<NativeModel> read_inline_xmodel_fastfile(const std::filesystem::path& file);
+std::optional<NativeModel> read_inline_xmodel_zone(std::span<const std::uint8_t> zone);
+}

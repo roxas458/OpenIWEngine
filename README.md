@@ -2,21 +2,21 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.9.0-blue)
+![Version](https://img.shields.io/badge/version-0.10.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.9.0
+## Version 0.10.0
 
-- Native IW3 packed XSurface and GfxWorld vertex/index array decoders, operating on already resolved binary buffers.
-- Initial deserialization of leading inline RawFile records and bounded offset resolution against supplied zone blocks.
-- Incremental bounded FastFile decompression, BSP vertex colors, and GPU preview of resolved native geometry.
-- Existing IWI texture decoding and multi-material static previews retained.
-- CI is manual-only; no push or pull-request builds. This revision is not build-validated.
-- Direct FastFile XModel/XSurface/GfxWorld traversal, original materials, placed objects, lightmaps and original world rendering remain unfinished.
+- Bounded logical ZoneArena storage, aligned block appends and direct alias/offset lookup.
+- Native resolved XModel LOD and XSurface loader; GfxWorld surface assembly from explicitly resolved block references.
+- Experimental direct FastFile model loader for a restricted leading inline, skeleton-free, material-free static XModel layout. No conversion to OBJ in this path.
+- Explicit resolved static-instance transformation and lightmap name/UV metadata readers; no automatic original world placement or lightmap sampling.
+- Adjacent compatible GPU draw batches merge; foundational modding architecture documented.
+- Manual-only CI; new code and synthetic regression tests are not build-validated.
 
 ## Build the native foundation
 
@@ -33,6 +33,7 @@ The executable is named `openiw-inspect`. Run with a local installation director
 ## Native prototypes
 
 - `openiw-resources iwd <file.iwd> [virtual-path]` lists or reads local archive entries and attempts supported IWI decoding.
+- `openiw-resources zone-model <file.ff>` attempts the strictly limited direct inline XModel decoder.
 - `openiw-resources zone-prefix <file.ff>` attempts leading inline RawFile deserialization and stops at the first unsupported record.
 - `openiw-resources zone <file.ff>` inspects IW3 zone metadata and counts asset types without loading their payloads.
 - `openiw-resources fastfile <file.ff>` recognizes the unsigned IW3 PC header and attempts bounded zlib-prefix inflation.
@@ -78,4 +79,4 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.9.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.10.0 is unverified until manually compiled and tested.

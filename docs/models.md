@@ -25,3 +25,7 @@ OBJ `usemtl` groups and XMODEL_EXPORT v6 material IDs now create contiguous draw
 ## 0.9.0
 
 The experimental native-geometry preview accepts already-resolved IW3 binary vertex and index arrays. Use `openiw-window --native-vertices <local-buffer> --native-indices <local-buffer>` for XSurface data, or add `--world-vertices` for a GfxWorld vertex array. The arrays must already be correctly identified and resolved; these options do not locate the buffers in a FastFile. Indices must refer to the supplied vertex array. An optional local IWI texture can be selected with `--texture`. The native buffer path uses a single preview texture; original material links and lightmaps are not yet reconstructed. No game data is shipped.
+
+## 0.10.0 direct binary experiment
+
+`openiw-resources zone-model <local.ff>` attempts the restricted direct XModel loader. `openiw-window --zone-model <local.ff>` attempts to render the resulting mesh without an OBJ conversion. Unsupported layouts fail explicitly, rather than silently showing a test cube. This path is not a general retail XModel loader. Resolved GfxWorld and static instance APIs are separate building blocks, not a complete FastFile-to-world workflow. Material names remain hints to the existing IWI resolver; lightmap metadata is not rendered. No original game fixtures or new builds have been tested.

@@ -37,3 +37,7 @@ IW3 zone metadata layout and reference categories researched from the pinned Ope
 ## 0.9.0
 
 The native binary geometry field layout and packed UV representation were researched using the pinned OpenAssetTools IW3_Assets.h and CommonIW3.cpp. RawFile layout was researched using IW3_Assets.h and the corresponding zone code definition. The project implements its own bounded byte-wise decoders; all upstream notices are preserved.
+
+## 0.10.0
+
+PC IW3 layout facts and serialized traversal order were researched from the pinned OpenAssetTools IW3_Assets.h, XModel.txt, GfxWorld.txt and ZoneInputStream.cpp. No upstream source files were imported into the new runtime; existing submodule provenance and licenses remain intact.

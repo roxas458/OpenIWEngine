@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/formats.hpp"
 #include "openiw/zone.hpp"
+#include "openiw/iw3_runtime.hpp"
 #include <iostream>
 #include <fstream>
 #include <array>
@@ -8,6 +9,12 @@
 #include <string_view>
 
 int main(int argc, char** argv) {
+    if(argc==3&&std::string_view(argv[1])=="zone-model"){
+        auto model=openiw::read_inline_xmodel_fastfile(argv[2]);
+        if(!model){std::cerr<<"Unsupported zone model layout or invalid FastFile\n";return 1;}
+        std::cout<<"Static model: "<<model->name<<" | vertices: "<<model->mesh.vertices.size()<<" | indices: "<<model->mesh.indices.size()<<'\n';
+        return 0;
+    }
     if(argc==3&&std::string_view(argv[1])=="zone-prefix"){
         auto result=openiw::deserialize_zone_file(argv[2]);
         if(!result){std::cerr<<"Invalid or oversized zone\n";return 1;}
@@ -51,6 +58,6 @@ int main(int argc, char** argv) {
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }
-    std::cerr << "Usage: openiw-resources zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
+    std::cerr << "Usage: openiw-resources zone-model <file.ff> | zone-prefix <file.ff> | zone <file.ff> | fastfile <file.ff> | iwd <file.iwd> [virtual-path]\n";
     return 2;
 }
