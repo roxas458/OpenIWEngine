@@ -103,11 +103,14 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;const char* backend="vulkan";fs::path data,model,explicit_texture;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;const char* backend="vulkan";fs::path data,model,explicit_texture;
 #if defined(SDL_PLATFORM_ANDROID)
-    backend="vulkan";
+    backend="vulkan";touch_ui=true;
 #elif defined(SDL_PLATFORM_APPLE)
     backend="metal";
+#if defined(SDL_PLATFORM_IOS)
+    touch_ui=true;
+#endif
 #endif
     for(int i=1;i<argc;++i){
         std::string_view a(argv[i]);
@@ -117,6 +120,7 @@ int main(int argc,char** argv){
         else if(a=="--data"&&i+1<argc)data=argv[++i];
         else if(a=="--model"&&i+1<argc)model=argv[++i];
         else if(a=="--texture"&&i+1<argc)explicit_texture=argv[++i];
+        else if(a=="--touch-ui")touch_ui=true;
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
@@ -144,6 +148,7 @@ int main(int argc,char** argv){
         }
         if(!imported){SDL_Log("Cannot load static model/map");SDL_Quit();return 1;}
     }
+    if(imported&&!texture_only)asset=openiw::checker_texture();
     if(!explicit_texture.empty()){
         std::error_code ec;auto size=fs::file_size(explicit_texture,ec);
         std::optional<openiw::Texture> loaded;
@@ -214,7 +219,7 @@ int main(int argc,char** argv){
         yaw+=stick.x*.035f;pitch=std::clamp(pitch+stick.y*.035f,-1.3f,1.3f);
         yaw=std::remainder(yaw,6.2831853f);
         if(!hardware_active)openiw::render_preview(frame,asset,yaw,pitch);
-        bool ok=hardware_active?hardware.draw(window,yaw,pitch,distance):gpu?gpu_image.frame(window,frame):
+        bool ok=hardware_active?hardware.draw(window,yaw,pitch,distance,touch_ui,stick.x,stick.y):gpu?gpu_image.frame(window,frame):
             SDL_UpdateTexture(texture,nullptr,frame.data(),openiw::preview_width*4)&&
             SDL_RenderClear(renderer)&&SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
         if(!ok){SDL_Log("Frame failed: %s",SDL_GetError());status=1;break;}

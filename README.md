@@ -15,6 +15,7 @@ OpenIWEngine is an independent project targeting the 2007 PC release as its firs
 - Static XMODEL_EXPORT v6 parser and OBJ UV/normal support.
 - Experimental standalone IW3 IBSP v22 layered/simple surface reader, normalized preview.
 - Basic directional vertex lighting, one material texture selection and explicit IWI override.
+- Visible GPU-rendered mobile orbit joystick.
 - iOS const-pointer build fix, mobile import extensions, shader compilation in CI.
 
 ## Build the native foundation

@@ -4,7 +4,7 @@
 
 - Original textured SPIR-V/MSL shaders, UV/normal-aware OBJ, GPU texture sampling.
 - Static XMODEL_EXPORT v6 parser and experimental standalone IBSP v22 draw surfaces.
-- Single material texture selection, directional vertex lighting, expanded mobile import.
+- Single material texture selection, directional vertex lighting, expanded mobile import and visible GPU orbit joystick.
 - Fix iOS SDL_GetUserFolder ownership/type; shader generation and regression tests in CI.
 - No raw FastFile XModel/XSurface/GfxWorld relocation or original campaign rendering yet.
 

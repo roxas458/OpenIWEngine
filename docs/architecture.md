@@ -36,3 +36,5 @@ Static geometry is normalized to a bounded unit-scale preview, uploaded once int
 ## 0.7.0 textured preview
 
 Project GLSL is compiled to SPIR-V by glslangValidator, while SDL GPU compiles MSL on Metal. Static vertex/index buffers and one sampled texture are uploaded once. OBJ and XMODEL_EXPORT retain UVs, basic normal-derived vertex lighting and a single texture hint. D3DBSP reads bounded layered/simple triangle soup geometry; standalone files only. Raw IW3 XModel and XSurface are embedded in zones and require relocations and asset resolution, which are not implemented. References: https://wiki.zeroy.com/index.php?title=Call_of_Duty_4:_d3dbsp and https://snake-biscuits.github.io/bsp_tool/supported/cod_mw.html . Format facts only, no source code copied.
+
+The mobile orbit control is rendered in a separate GPU pass using a small static circle mesh and white texture. The 3D model and albedo are uploaded once; no per-frame mesh upload is required.
