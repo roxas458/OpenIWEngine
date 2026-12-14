@@ -150,7 +150,7 @@ bool append_resolved_static_instance(Mesh& world,const ZoneArena& arena,std::uin
     return append_static_instance(world,std::move(*model),*data);
 }
 bool append_static_instance(Mesh& world,NativeModel model,Span data){
-    if(data.size()<60)return false;
+    if(data.size()<60||!validate_mesh(model.mesh))return false;
     auto f=[&](unsigned p){return std::bit_cast<float>(u32(data,p));};
     float origin[3]={f(4),f(8),f(12)},axis[3][3]{},scale=f(52);
     if(!std::isfinite(scale)||scale<=0||scale>10000)return false;

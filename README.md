@@ -2,20 +2,19 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.16.0-blue)
+![Version](https://img.shields.io/badge/version-0.17.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.16.0
+## Version 0.17.0 — validation candidate
 
-- Stabilization pass: bounded mesh validation, depth-format fallback, bounded entity parsing and input checks.
-- Experimental local scene-selection dialog on mobile and optional desktop `--choose-scene`.
-- FastFile stage diagnostics via `zone-audit`, optional bounded SDL log file and manual-CI test reports.
-- Explicit resolved clipMap-to-MapEnts helper, animation pose topology checks, audio volume control.
-- Manual-only builds. Retail compatibility, compilation and device behavior are not verified; full FastFile reconstruction, original collision brushes and XAnimParts playback remain unfinished.
+- Native and mobile packages target Windows x64, Linux x64, Android ARM64 and unsigned iOS ARM64.
+- Static instance and final world mesh validation; GPU smoke requires three rendered frames.
+- Synthetic CTest suite, Bullet collision checks, Vulkan smoke and platform packaging are the validation gates.
+- Main workflows remain manual-only. No claim of successful compilation or retail compatibility until the corresponding checks pass.
 
 ## Build the native foundation
 
@@ -84,7 +83,7 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.16.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.17.0 is unverified until manually compiled and tested.
 
 ## Validation checkpoint
 

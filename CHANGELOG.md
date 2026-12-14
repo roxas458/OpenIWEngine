@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.17.0 — Native Engine Validation & First Experimental Build
+
+- Validation candidate; update all platform package versions.
+- Validate static-instance and final world mesh inputs, enforce three-frame GPU smoke completion.
+- Preserve manual-only CI on main. Report platform build outcomes separately from device/retail testing.
+
 ## 0.16.0 — Retail Compatibility & Native Runtime Stabilization
 
 - Validate indexed geometry, material ranges and finite attributes before GPU allocation; select a supported depth texture format.

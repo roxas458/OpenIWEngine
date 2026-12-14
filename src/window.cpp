@@ -265,6 +265,7 @@ int main(int argc,char** argv){
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
     if(orbit_only&&explore)return 2;
+    if(gpu_smoke&&smoke)return 2;
     LogFile log;if(!log_path.empty()&&!log.open(log_path)){SDL_Log("Cannot create new .log file");return 2;}
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
     SDL_SetEventFilter(lifecycle,nullptr);
@@ -275,7 +276,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.16.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.17.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -421,7 +422,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.16.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.17.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -492,5 +493,7 @@ int main(int argc,char** argv){
     }
     if(texture)SDL_DestroyTexture(texture);if(renderer)SDL_DestroyRenderer(renderer);
     if(gpu){SDL_WaitForGPUIdle(gpu);hardware.release();gpu_image.release();SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);}
+    if(gpu_smoke&&test_frames<3)status=1;
+    if(gpu_smoke&&status==0)SDL_Log("GPU smoke: three frames presented");
     audio.stop();SDL_DestroyWindow(window);SDL_SetEventFilter(nullptr,nullptr);SDL_Quit();return status;
 }

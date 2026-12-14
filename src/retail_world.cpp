@@ -192,6 +192,7 @@ WorldReadResult read_inline_world_zone(Span zone){
         if(!entities)return fail("Invalid leading MapEnts text");
         attach_scene_entities(scene,std::move(*entities),transform);
     }
+    if(!validate_mesh(scene.mesh))return fail("Invalid final mesh");
     return {std::move(scene),"Restricted static GfxWorld reconstructed"};
 }
 WorldReadResult read_inline_world_fastfile(const std::filesystem::path& file){

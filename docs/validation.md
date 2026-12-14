@@ -1,8 +1,8 @@
-# 0.16.0 manual validation checkpoint
+# 0.17.0 validation checkpoint
 
 ## Current state
 
-The last reported successful complete build is 0.8.0. Versions 0.9.0–0.16.0 have accumulated uncompiled source changes. The current review is static, not evidence that the project compiles. Do not mark a feature as working until its build and relevant runtime checks pass.
+The last reported successful complete build is 0.8.0. Versions 0.9.0–0.17.0 have accumulated uncompiled source changes. The current review is static, not evidence that the project compiles. Do not mark a feature as working until its build and relevant runtime checks pass.
 
 ## 1. Compile and run the synthetic suite
 
@@ -23,4 +23,4 @@ Use only legally obtained local files as read-only inputs. Run openiw-resources 
 - Any first retail asset test has a reproducible diagnostic and explicitly reports supported/unsupported stages.
 - Original world playback is not declared complete until actual files are validated.
 
-Current checkpoint: **not executed**.
+Current checkpoint: validation candidate. Consult GitHub Actions for run results. Build success is not a retail or device test.
