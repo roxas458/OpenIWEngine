@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/formats.hpp"
 #include <algorithm>
+#include <array>
+#include <miniz.h>
 #include <string_view>
 
 namespace openiw {
@@ -34,6 +36,83 @@ std::optional<Texture> decode_iwi6_bgra(std::span<const std::uint8_t> bytes) {
         out.rgba[i+1] = bytes[28+i+1];
         out.rgba[i+2] = bytes[28+i];
         out.rgba[i+3] = bytes[28+i+3];
+    }
+    return out;
+}
+
+std::optional<Bytes> inflate_fastfile_prefix(std::span<const std::uint8_t> bytes) {
+    if (!inspect_iw3_fastfile(bytes) || bytes.size() <= 12) return std::nullopt;
+    Bytes out(4096);
+    mz_stream s{};
+    s.next_in = bytes.data()+12;
+    s.avail_in = static_cast<unsigned>(std::min<std::size_t>(bytes.size()-12,65536));
+    s.next_out = out.data(); s.avail_out = static_cast<unsigned>(out.size());
+    if (mz_inflateInit(&s) != MZ_OK) return std::nullopt;
+    const auto status = mz_inflate(&s,MZ_NO_FLUSH);
+    const auto size = s.total_out;
+    mz_inflateEnd(&s);
+    if ((status != MZ_OK && status != MZ_STREAM_END) || !size) return std::nullopt;
+    out.resize(size); return out;
+}
+namespace {
+using Pixel = std::array<std::uint8_t,4>;
+Pixel rgb565(unsigned v) {
+    return {static_cast<std::uint8_t>(((v>>11)&31)*255/31),
+            static_cast<std::uint8_t>(((v>>5)&63)*255/63),
+            static_cast<std::uint8_t>((v&31)*255/31),255};
+}
+Pixel mix(Pixel a, Pixel b, unsigned x,unsigned y) {
+    Pixel p{}; for(unsigned i=0;i<4;++i) p[i]=static_cast<std::uint8_t>((a[i]*x+b[i]*y)/(x+y));
+    return p;
+}
+void block(std::span<const std::uint8_t> b,unsigned format,Texture& t,unsigned x,unsigned y) {
+    const auto c = format==11 ? 0u : 8u;
+    const auto a=le16(b,c), d=le16(b,c+2);
+    std::array<Pixel,4> p{rgb565(a),rgb565(d),{},{}};
+    if (a>d || format!=11) { p[2]=mix(p[0],p[1],2,1); p[3]=mix(p[0],p[1],1,2); }
+    else {p[2]=mix(p[0],p[1],1,1); p[3]={0,0,0,0};}
+    const auto selectors=le32(b,c+4);
+    std::array<unsigned,8> alpha{};
+    std::uint64_t alpha_bits=0;
+    if(format==13) {
+        alpha[0]=b[0];alpha[1]=b[1];
+        if(alpha[0]>alpha[1]) for(unsigned j=1;j<=6;++j) alpha[j+1]=((7-j)*alpha[0]+j*alpha[1])/7;
+        else {for(unsigned j=1;j<=4;++j) alpha[j+1]=((5-j)*alpha[0]+j*alpha[1])/5;alpha[6]=0;alpha[7]=255;}
+        for(unsigned j=0;j<6;++j) alpha_bits |= std::uint64_t(b[2+j])<<(8*j);
+    }
+    for(unsigned j=0;j<16;++j) {
+        const unsigned px=x+j%4, py=y+j/4;
+        if(px>=t.width || py>=t.height) continue;
+        auto q=p[(selectors>>(2*j))&3];
+        if(format==12) q[3]=static_cast<std::uint8_t>(((b[j/2]>>(4*(j%2)))&15)*17);
+        if(format==13) q[3]=static_cast<std::uint8_t>(alpha[(alpha_bits>>(3*j))&7]);
+        std::copy(q.begin(),q.end(),t.rgba.begin()+4*(std::size_t(py)*t.width+px));
+    }
+}
+}
+std::optional<Texture> decode_iwi6(std::span<const std::uint8_t> b) {
+    if (auto t=decode_iwi6_bgra(b)) return t;
+    if(b.size()<28 || !magic(b,"IWi") || b[3]!=6 || (b[5]&28) ||
+       (b[4]!=1 && b[4]!=11 && b[4]!=12 && b[4]!=13)) return std::nullopt;
+    const unsigned w=le16(b,6), h=le16(b,8), depth=le16(b,10), f=b[4];
+    if(!w||!h||w>4096||h>4096||depth!=1) return std::nullopt;
+    auto length=[&](unsigned x,unsigned y)->std::size_t {
+        return f==1 ? std::size_t(x)*y*4 : std::size_t((x+3)/4)*((y+3)/4)*(f==11?8:16);
+    };
+    unsigned levels=1;
+    if(!(b[5]&2)) for(unsigned n=std::max(w,h);n>1;n>>=1) ++levels;
+    std::size_t expected=28;
+    for(unsigned l=levels;l-->0;) {
+        expected+=length(std::max(1u,w>>l),std::max(1u,h>>l));
+        if(l<4 && le32(b,12+4*l)!=expected) return std::nullopt;
+    }
+    if(expected!=b.size()) return std::nullopt;
+    Texture out{static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),Bytes(std::size_t(w)*h*4)};
+    auto offset=expected-length(w,h);
+    if(f==1) for(std::size_t i=0;i<out.rgba.size();i+=4) {
+        out.rgba[i]=b[offset+i+2];out.rgba[i+1]=b[offset+i+1];out.rgba[i+2]=b[offset+i];out.rgba[i+3]=b[offset+i+3];
+    } else for(unsigned y=0;y<h;y+=4) for(unsigned x=0;x<w;x+=4) {
+        const auto n=f==11?8u:16u; block(b.subspan(offset,n),f,out,x,y);offset+=n;
     }
     return out;
 }

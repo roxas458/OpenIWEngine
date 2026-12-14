@@ -10,5 +10,7 @@ struct Texture {
     Bytes rgba;
 };
 std::optional<FastfileHeader> inspect_iw3_fastfile(std::span<const std::uint8_t> bytes);
+std::optional<Bytes> inflate_fastfile_prefix(std::span<const std::uint8_t> bytes);
+std::optional<Texture> decode_iwi6(std::span<const std::uint8_t> bytes);
 std::optional<Texture> decode_iwi6_bgra(std::span<const std::uint8_t> bytes);
 }

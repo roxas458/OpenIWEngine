@@ -3,16 +3,21 @@
 #include <iostream>
 #include <fstream>
 #include <array>
+#include <vector>
 #include <string_view>
 
 int main(int argc, char** argv) {
     if (argc == 3 && std::string_view(argv[1]) == "fastfile") {
         std::ifstream in(argv[2], std::ios::binary);
-        std::array<std::uint8_t,12> bytes{};
-        if (!in.read(reinterpret_cast<char*>(bytes.data()), bytes.size())) return 1;
+        openiw::Bytes bytes(65548);
+        in.read(reinterpret_cast<char*>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
+        bytes.resize(static_cast<std::size_t>(in.gcount()));
         auto header = openiw::inspect_iw3_fastfile(bytes);
         if (!header) { std::cerr << "Unsupported FastFile header\n"; return 1; }
-        std::cout << "IW3 PC FastFile version " << header->version << '\n'; return 0;
+        std::cout << "IW3 PC FastFile version " << header->version << '\n';
+        if(auto prefix=openiw::inflate_fastfile_prefix(bytes)) std::cout << "Inflated prefix bytes: " << prefix->size() << '\n';
+        else std::cout << "No supported compressed prefix\n";
+        return 0;
     }
     if ((argc == 3 || argc == 4) && std::string_view(argv[1]) == "iwd") {
         openiw::Vfs fs; std::string error;
@@ -24,7 +29,7 @@ int main(int argc, char** argv) {
         auto bytes = fs.read(argv[3]);
         if (!bytes) { std::cerr << "Asset missing or invalid\n"; return 1; }
         std::cout << "Read " << bytes->size() << " bytes\n";
-        if (auto tex = openiw::decode_iwi6_bgra(*bytes))
+        if (auto tex = openiw::decode_iwi6(*bytes))
             std::cout << "Decoded RGBA8 " << tex->width << " x " << tex->height << '\n';
         return 0;
     }

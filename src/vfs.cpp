@@ -2,21 +2,27 @@
 #include "openiw/vfs.hpp"
 #include <miniz.h>
 #include <fstream>
+#include <cstdio>
 #include <limits>
 #include <utility>
 
 namespace openiw {
 namespace {
 constexpr std::size_t archive_limit = 512u * 1024u * 1024u;
-constexpr std::size_t total_limit = 1024u * 1024u * 1024u;
 constexpr std::size_t asset_limit = 64u * 1024u * 1024u;
 struct Zip {
     mz_zip_archive zip{};
     bool opened{};
-    explicit Zip(const Bytes& data) {
-        opened = mz_zip_reader_init_mem(&zip, data.data(), data.size(), 0) != 0;
+    std::FILE* file{};
+    explicit Zip(const std::filesystem::path& path, std::uintmax_t size) {
+#ifdef _WIN32
+        file = _wfopen(path.c_str(), L"rb");
+#else
+        file = std::fopen(path.c_str(), "rb");
+#endif
+        if(file) opened = mz_zip_reader_init_cfile(&zip,file,size,0)!=0;
     }
-    ~Zip() { if (opened) mz_zip_reader_end(&zip); }
+    ~Zip() { if (opened) mz_zip_reader_end(&zip); if(file) std::fclose(file); }
     Zip(const Zip&) = delete;
 };
 }
@@ -44,19 +50,14 @@ std::optional<std::string> virtual_path(std::string_view input) {
 }
 bool Vfs::mount_iwd(const std::filesystem::path& file, std::string& error) {
     error.clear();
-    std::ifstream in(file, std::ios::binary | std::ios::ate);
-    if (!in) { error = "Cannot open archive"; return false; }
-    const auto end = in.tellg();
-    if (end <= 0 || static_cast<std::uint64_t>(end) > archive_limit ||
-        static_cast<std::uint64_t>(end) > total_limit - mounted_bytes_) {
-        error = "Archive exceeds configured memory limits or is empty"; return false;
-    }
-    Bytes data(static_cast<std::size_t>(end));
-    in.seekg(0);
-    if (!in.read(reinterpret_cast<char*>(data.data()), static_cast<std::streamsize>(data.size()))) {
-        error = "Cannot read archive"; return false;
-    }
-    Zip zip(data);
+    std::error_code ec;
+    const auto path = std::filesystem::canonical(file,ec);
+    if(ec){error="Cannot resolve archive";return false;}
+    const auto size=std::filesystem::file_size(path,ec);
+    if(ec || !size || size>archive_limit || archives_.size()>=128) {error="Invalid archive size or mount limit";return false;}
+    const auto stamp=std::filesystem::last_write_time(path,ec);
+    if(ec){error="Cannot stat archive";return false;}
+    Zip zip(path,size);
     if (!zip.opened) { error = "Invalid ZIP/IWD archive"; return false; }
     const auto count = mz_zip_reader_get_num_files(&zip.zip);
     if (count > 100000u || index_.size() + count > 250000u) { error = "Too many entries"; return false; }
@@ -79,9 +80,7 @@ bool Vfs::mount_iwd(const std::filesystem::path& file, std::string& error) {
         }
         pending.emplace(std::move(*key), Location{archives_.size(), i});
     }
-    const auto bytes = data.size();
-    archives_.push_back(std::move(data));
-    mounted_bytes_ += bytes;
+    archives_.push_back({path,size,stamp});
     for (const auto& [key, loc] : pending) index_.insert_or_assign(key, loc);
     return true;
 }
@@ -91,10 +90,20 @@ std::optional<Bytes> Vfs::read(std::string_view name) const {
     const auto it = index_.find(*key);
     if (it == index_.end()) return std::nullopt;
     const auto loc = it->second;
-    Zip zip(archives_[loc.archive]);
+    const auto& archive=archives_[loc.archive];
+    std::error_code ec;
+    if(std::filesystem::file_size(archive.path,ec)!=archive.size || ec ||
+       std::filesystem::last_write_time(archive.path,ec)!=archive.stamp || ec) return std::nullopt;
+    Zip zip(archive.path,archive.size);
     mz_zip_archive_file_stat stat{};
     if (!zip.opened || !mz_zip_reader_file_stat(&zip.zip, loc.entry, &stat) ||
         stat.m_uncomp_size > asset_limit) return std::nullopt;
+    const auto len=mz_zip_reader_get_filename(&zip.zip,loc.entry,nullptr,0);
+    if(len<2 || len>4097) return std::nullopt;
+    std::string raw(len,'\0');
+    if(mz_zip_reader_get_filename(&zip.zip,loc.entry,raw.data(),len)!=len) return std::nullopt;
+    raw.pop_back();
+    if(virtual_path(raw)!=key) return std::nullopt;
     Bytes result(static_cast<std::size_t>(stat.m_uncomp_size));
     std::uint8_t empty{};
     if (!mz_zip_reader_extract_to_mem(&zip.zip, loc.entry,

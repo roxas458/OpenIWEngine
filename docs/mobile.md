@@ -1,8 +1,8 @@
-# Mobile foundation 0.4.0
+# Mobile foundation 0.5.0
 
-This is a native diagnostic application, not a game. It links the shared C++ asset catalog and miniz, uses SDL3 for lifecycle, input and rendering, and initializes a writable private game-data/main and game-data/zone directory through SDL_GetPrefPath. Game files are not included; no document picker or full import flow exists. Touches change the frame color. Background events pause the frame loop; device behavior is unverified.
+This is a native asset-preview application, not a game. The textured cube is CPU-rendered; SDL GPU uploads its RGBA frame and blits to Vulkan/Metal swapchain. Touch drag rotates the cube. Hardware behavior and original game resources remain unverified.
 
-SDL GPU requests Vulkan on Android and Metal on iOS, acquires a swapchain texture, clears it and submits a frame. If GPU initialization fails, SDL_Renderer is tried. No 3D geometry, shaders, game rendering or campaign support. Desktop can use --vulkan or --metal explicitly; CI smoke is software-only.
+Android: after installing the debug APK, launch the separate "Import OpenIWEngine assets" icon, choose a local IWD, IWI or FF file through the system picker, and restart the main app. Imports are copied into private storage with a 512 MiB file limit. FF files are stored but not rendered. iOS: after launching a signed build, place local IWD/IWI files under Files > On My iPhone > OpenIWEngine > game-data/main, FF under zone, then restart. No original data is bundled.
 
 ## Android (ARM64)
 Install JDK 17, Gradle 8.9, Android SDK 35, NDK 27.2.12479018 and CMake 3.22.1. From repository root:

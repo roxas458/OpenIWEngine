@@ -24,3 +24,7 @@ SDL3 provides an ordinary window and renderer clear/present loop; the Vulkan pro
 ## 0.4.0 mobile layer
 
 The shared application links the native core, SDL3 and miniz. Android uses SDLActivity with a native shared entry library; iOS uses a statically linked SDL3 app bundle. SDL GPU manages the Vulkan/Metal device and swapchain, with a clear-only render pass. Touch and lifecycle handling are diagnostic. See mobile.md for limitations.
+
+## 0.5.0 preview and resource runtime
+
+IWD is now file-backed (512 MiB per archive, 128 mounts, 64 MiB per asset); entries are indexed, archive size/timestamp and entry names rechecked on read. IWI v6 supports BGRA8 and DXT1/3/5 for 2D textures with validated mip lengths; only the highest-resolution mip is decoded. The CPU ray-cast cube uses a neutral generated checker or a supported local image. SDL GPU uploads the composed RGBA frame to a reusable texture and blits it to Vulkan/Metal; this is not GPU mesh rendering. The original model loader will require independently documented vertex/index layout, material references and zone relocation parsing. FastFile prefix inspection is limited to 4 KiB decompressed from at most 64 KiB input. It does not validate or parse a complete zone. Mobile import is a file-copy workflow, not a full game import or verified game compatibility.

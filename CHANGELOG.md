@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.5.0 — Advanced Cross-Platform Rendering & Resource Runtime
+
+- File-backed IWD mounts, bounded reads, DXT1/3/5 and mip-aware IWI decode.
+- CPU ray-cast cube, GPU texture upload/blit and software presentation fallback.
+- Bounded FastFile zlib prefix diagnostic; no zone parser.
+- Android document picker import; iOS Documents layout; touch-drag preview.
+- Fix obsolete Android SDK tools setup. Add synthetic regression tests.
+
 ## 0.4.0 — Cross-Platform Engine & Mobile Foundation
 
 - Android ARM64 Gradle/NDK native target and iOS ARM64 Xcode device bundle.
