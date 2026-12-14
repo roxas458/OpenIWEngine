@@ -17,3 +17,13 @@ CMakeCache.txt
 *.log
 /game-data/
 /local-data/
+
+/build-ios/
+/platform/android/.deps/
+/platform/android/.gradle/
+/platform/android/local.properties
+/platform/android/app/.cxx/
+/platform/android/app/build/
+/Payload/
+*.ipa
+*.apk

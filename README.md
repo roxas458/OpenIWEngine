@@ -2,19 +2,21 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.3.0-blue)
+![Version](https://img.shields.io/badge/version-0.4.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.3.0
+## Version 0.4.0
 
-- Read-only ZIP/IWD mounts, case-insensitive ASCII VFS paths and in-memory asset reads.
-- IW3 PC FastFile header recognition and limited IWI v6 BGRA8 texture decode.
-- Native SDL3 window, event loop and optional Vulkan window/extension probe.
-- Pinned miniz and SDL3 dependencies; synthetic regression tests and Windows/Linux CI.
+- Native Android ARM64 SDLActivity / Gradle / NDK application and iOS ARM64 Xcode bundle.
+- SDL GPU Vulkan/Metal clear-and-present prototype, with SDL renderer fallback.
+- Touch-driven diagnostic color and basic background pause.
+- Private application data directory and shared native asset catalog.
+- Android debug APK and unsigned iOS IPA workflows; see [mobile build guide](docs/mobile.md).
+- Existing IWD/VFS and limited IWI / FastFile support retained.
 
 ## Build the native foundation
 
@@ -32,7 +34,7 @@ The executable is named `openiw-inspect`. Run with a local installation director
 
 - `openiw-resources iwd <file.iwd> [virtual-path]` lists or reads local archive entries and attempts supported IWI decoding.
 - `openiw-resources fastfile <file.ff>` recognizes the unsigned IW3 PC header only.
-- `openiw-window` opens a blank rendered SDL3 window. `--smoke` renders one hidden frame; `--vulkan` probes Vulkan window extensions and exits. No Vulkan rendering yet.
+- `openiw-window` opens a diagnostic SDL3 window. `--smoke` renders one hidden frame; `--vulkan` and `--metal` request the SDL GPU backend. No 3D rendering yet.
 - Configure `-DOPENIW_BUILD_WINDOW=OFF` for a CLI-only build. Git/network access is required for pinned build dependencies.
 
 ## Optional asset tooling
@@ -60,7 +62,7 @@ See [architecture notes](docs/architecture.md). The native foundation does not l
 | Asset catalog | Implemented; metadata only |
 | VFS / IWD | Implemented, limited memory-backed mounts |
 | IWI / FastFile | Limited decoding / header recognition |
-| Rendering | SDL3 window; Vulkan probe only |
+| Rendering | SDL3 window; Vulkan/Metal clear-only prototype |
 | Audio | Not implemented |
 | Scripting and gameplay runtime | Not implemented |
 | Original campaign compatibility | Not implemented |

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.4.0 — Cross-Platform Engine & Mobile Foundation
+
+- Android ARM64 Gradle/NDK native target and iOS ARM64 Xcode device bundle.
+- SDL GPU Vulkan and Metal clear/present prototype with renderer fallback.
+- Touch input diagnostics, basic lifecycle and private data paths.
+- Mobile CI APK and unsigned IPA packaging; hardware validation pending.
+
 ## 0.3.0 — Native Archive Loading & Graphics Foundation
 
 - ZIP/IWD mounting, path normalization, bounded memory reads and VFS override order.

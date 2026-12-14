@@ -1,0 +1,71 @@
+name: Mobile build
+on:
+  push:
+  workflow_dispatch:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  android:
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - uses: android-actions/setup-android@v3
+      - name: SDK and NDK
+        run: sdkmanager "platforms;android-35" "build-tools;35.0.0" "ndk;27.2.12479018" "cmake;3.22.1"
+      - name: SDL Java and source dependency
+        run: |
+          mkdir -p platform/android/.deps/notices
+          git clone --branch release-3.2.10 --depth 1 https://github.com/libsdl-org/SDL.git platform/android/.deps/SDL
+          test "$(git -C platform/android/.deps/SDL rev-parse HEAD)" = 877399b2b2cf21e67554ed9046410f268ce1d1b2
+          cp LICENSE NOTICE.md THIRD_PARTY.md platform/android/.deps/notices/
+          cp platform/android/.deps/SDL/LICENSE.txt platform/android/.deps/notices/SDL3-LICENSE.txt
+          git clone --branch 3.0.2 --depth 1 https://github.com/richgel999/miniz.git "$RUNNER_TEMP/miniz"
+          test "$(git -C "$RUNNER_TEMP/miniz" rev-parse HEAD)" = 293d4db1b7d0ffee9756d035b9ac6f7431ef8492
+          cp "$RUNNER_TEMP/miniz/LICENSE" platform/android/.deps/notices/miniz-LICENSE
+      - name: Build ARM64 APK
+        working-directory: platform/android
+        run: gradle --no-daemon :app:assembleDebug
+      - name: Verify native libraries
+        run: |
+          unzip -l platform/android/app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libmain.so'
+          unzip -l platform/android/app/build/outputs/apk/debug/app-debug.apk | grep 'lib/arm64-v8a/libSDL3.so'
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenIWEngine-0.4.0-android-arm64-debug
+          path: platform/android/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  ios:
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v4
+      - name: Configure device target
+        run: cmake -S . -B build-ios -G Xcode -DCMAKE_SYSTEM_NAME=iOS -DCMAKE_OSX_SYSROOT=iphoneos -DCMAKE_OSX_ARCHITECTURES=arm64 -DCMAKE_OSX_DEPLOYMENT_TARGET=15.0 -DCMAKE_XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED=NO -DBUILD_TESTING=OFF
+      - name: Compile device app
+        run: cmake --build build-ios --config Release --target openiw-window --parallel 3
+      - name: Package unsigned IPA
+        run: |
+          APP="$(find build-ios -type d -name OpenIWEngine.app -print -quit)"
+          test -n "$APP"
+          test -f "$APP/OpenIWEngine"
+          lipo -verify_arch arm64 "$APP/OpenIWEngine"
+          mkdir -p Payload
+          cp -R "$APP" Payload/
+          cp LICENSE NOTICE.md THIRD_PARTY.md Payload/OpenIWEngine.app/
+          cp build-ios/_deps/sdl3-src/LICENSE.txt Payload/OpenIWEngine.app/SDL3-LICENSE.txt
+          cp build-ios/_deps/miniz-src/LICENSE Payload/OpenIWEngine.app/miniz-LICENSE
+          zip -qry OpenIWEngine-0.4.0-unsigned.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: OpenIWEngine-0.4.0-ios-arm64-unsigned
+          path: OpenIWEngine-0.4.0-unsigned.ipa
+          if-no-files-found: error
