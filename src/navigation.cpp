@@ -75,9 +75,9 @@ std::array<float,3> SceneCollision::move(std::array<float,3> from,std::array<flo
     auto end=start+step*fraction;return {float(end.x()),float(end.y()),float(end.z())};
 }
 
-std::optional<std::array<float,3>> SceneCollision::floor_start(float x,float z)const{
-    if(!impl_||!std::isfinite(x)||!std::isfinite(z))return std::nullopt;
-    btVector3 a(x,2,z),b(x,-2,z);
+std::optional<std::array<float,3>> SceneCollision::floor_start(float x,float z,float reference_y,float depth)const{
+    if(!impl_||!std::isfinite(x)||!std::isfinite(z)||!std::isfinite(reference_y)||!std::isfinite(depth)||depth<=0)return std::nullopt;
+    btVector3 a(x,reference_y,z),b(x,reference_y-depth,z);
     btCollisionWorld::ClosestRayResultCallback hit(a,b);
     impl_->world.rayTest(a,b,hit);
     if(!hit.hasHit()||hit.m_hitNormalWorld.y()<.55f)return std::nullopt;
@@ -107,11 +107,11 @@ std::array<float,3> SceneCollision::slide_capsule(std::array<float,3> from,std::
     }
     return {float(current.x()),float(current.y()),float(current.z())};
 }
-bool WalkController::reset(const SceneCollision& collision,float x,float z){
-    auto start=collision.floor_start(x,z);
+bool WalkController::reset(const SceneCollision& collision,float x,float z,float reference_y,float depth){
+    auto start=collision.floor_start(x,z,reference_y,depth);
     active=bool(start);grounded=false;vertical_speed=accumulator=0;
     if(!start)return false;
-    center=*start;camera.position={center[0],center[1]+.065f,center[2]};
+    center=restart_center=*start;camera.position={center[0],center[1]+.065f,center[2]};
     return true;
 }
 void WalkController::update(const SceneCollision& collision,float side,float forward,float seconds){
@@ -125,7 +125,7 @@ void WalkController::update(const SceneCollision& collision,float side,float for
         delta[1]=vertical_speed*step;
         center=collision.slide_capsule(center,delta,grounded);
         if(grounded)vertical_speed=0;
-        if(center[1]<-3.f){reset(collision);break;}
+        if(center[1]<-3.f){center=restart_center;vertical_speed=accumulator=0;grounded=false;break;}
     }
     camera.position={center[0],center[1]+.065f,center[2]};
 }

@@ -58,3 +58,7 @@ Restricted world, material and image traversal researched from the pinned OpenAs
 ## 0.14.0
 
 The new preview controller uses the existing pinned Bullet Collision/LinearMath and SDL3 dependencies. Resolved clipMap, MapEnts and XAnimParts layout facts were researched from the pinned OpenAssetTools headers and schemas; original assets are not included. No third-party history or licensing changes.
+
+## 0.15.0
+
+MapEnts prefix and resolved clipMap metadata facts were researched from the pinned OpenAssetTools schema and IW3 headers. No upstream notices or dependency versions were changed. Tests use synthetic data only.

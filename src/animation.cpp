@@ -32,4 +32,20 @@ std::optional<std::vector<Bone>> interpolate_pose(std::span<const Bone> a,std::s
     }
     return result;
 }
+
+std::optional<std::vector<Bone>> sample_pose_keys(std::span<const PoseKey> keys,float seconds,bool loop){
+    if(keys.empty()||keys.size()>4096||!std::isfinite(seconds)||keys.front().time!=0.f)return std::nullopt;
+    for(std::size_t i=0;i<keys.size();++i){
+        if(!std::isfinite(keys[i].time)||keys[i].time<0||keys[i].time>3600||
+           (i&&keys[i].time<=keys[i-1].time)||keys[i].bones.size()!=keys.front().bones.size()||keys[i].bones.size()>255)return std::nullopt;
+    }
+    const auto duration=keys.back().time;
+    if(loop&&duration>0){seconds=std::fmod(seconds,duration);if(seconds<0)seconds+=duration;}
+    else seconds=std::clamp(seconds,0.f,duration);
+    auto upper=std::upper_bound(keys.begin(),keys.end(),seconds,[](float t,const PoseKey& k){return t<k.time;});
+    if(upper==keys.begin())return interpolate_pose(keys.front().bones,keys.front().bones,0);
+    if(upper==keys.end())return interpolate_pose(keys.back().bones,keys.back().bones,0);
+    const auto& a=*(upper-1);const auto& b=*upper;
+    return interpolate_pose(a.bones,b.bones,(seconds-a.time)/(b.time-a.time));
+}
 }

@@ -42,10 +42,13 @@ bool append_static_instance(Mesh& world,NativeModel model,std::span<const std::u
 std::optional<NativeModel> read_inline_model_payload(std::span<const std::uint8_t> payload,const std::array<std::uint32_t,9>& blocks,std::size_t& consumed,bool normalize=true);
 bool append_resolved_static_instance(Mesh& world,const ZoneArena& arena,std::uint32_t instance_ref);
 std::optional<Mesh> read_resolved_gfxworld(const ZoneArena& arena,std::uint32_t world_ref,std::uint32_t surfaces_ref,bool normalize=true);
+struct SceneEntity { std::uint32_t id{}; std::map<std::string,std::string> properties; };
+struct SceneStart { std::uint32_t entity{}; std::array<float,3> origin{}; float yaw{}; };
 struct SceneSpec {
     std::uint32_t world{},surfaces{},instances{},instance_count{},lightmaps{},lightmap_count{};
+    std::uint32_t clipmap{},map_entities{};
 };
-struct NativeScene { Mesh mesh; std::vector<LightmapNames> lightmaps; std::map<std::string,Texture> embedded; };
+struct NativeScene { Mesh mesh; std::vector<LightmapNames> lightmaps; std::map<std::string,Texture> embedded; std::optional<Mesh> collision; std::vector<SceneEntity> entities; std::vector<SceneStart> starts; };
 std::optional<NativeScene> assemble_resolved_scene(const ZoneArena&,const SceneSpec&);
 // Experimental PC32 layout-based discovery from an already reconstructed root.
 std::optional<NativeScene> assemble_resolved_world(const ZoneArena&,std::uint32_t world);

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/iw3_runtime.hpp"
+#include "openiw/entities.hpp"
 #include <algorithm>
 #include <bit>
 #include <cmath>
@@ -116,8 +117,20 @@ std::optional<NativeScene> assemble_resolved_scene(const ZoneArena& arena,const 
         }
     }
     for(auto& range:mesh->ranges)if(range.lightmap>=maps->size())range.lightmap=255;
-    if(!normalize_mesh(*mesh))return std::nullopt;
-    return NativeScene{std::move(*mesh),std::move(*maps)};
+    PreviewTransform transform;
+    if(!normalize_mesh(*mesh,&transform))return std::nullopt;
+    NativeScene scene{std::move(*mesh),std::move(*maps)};
+    if(s.clipmap){
+        auto clip=read_resolved_clip_triangles(arena,s.clipmap);
+        if(!clip||!transform.apply_to(*clip))return std::nullopt;
+        scene.collision=std::move(*clip);
+    }
+    if(s.map_entities){
+        auto entities=read_resolved_map_entities(arena,s.map_entities);
+        if(!entities)return std::nullopt;
+        attach_scene_entities(scene,std::move(*entities),transform);
+    }
+    return scene;
 }
 std::optional<NativeScene> assemble_resolved_world(const ZoneArena& arena,std::uint32_t root){
     // PC32 GfxWorld fields: lightmaps at 264, DPVS static at 580.
@@ -130,10 +143,15 @@ std::optional<NativeScene> read_resolved_scene_file(const std::filesystem::path&
     std::error_code ec;auto size=std::filesystem::file_size(file,ec);
     if(ec||size<68||size>128u*1024u*1024u)return std::nullopt;
     std::ifstream in(file,std::ios::binary);Bytes header(68);
-    if(!in.read(reinterpret_cast<char*>(header.data()),header.size())||u32(header,0)!=0x5357494fu||u32(header,4)!=1)return std::nullopt;
+    if(!in.read(reinterpret_cast<char*>(header.data()),header.size())||u32(header,0)!=0x5357494fu)return std::nullopt;
+    auto version=u32(header,4);if(version!=1&&version!=2)return std::nullopt;
     SceneSpec spec{u32(header,8),u32(header,12),u32(header,16),u32(header,20),u32(header,24),u32(header,28)};
     std::array<std::uint32_t,9> sizes{};std::uint64_t total=68;
     for(unsigned i=0;i<9;++i){sizes[i]=u32(header,32+4*i);total+=sizes[i];}
+    if(version==2){
+        Bytes extra(8);if(!in.read(reinterpret_cast<char*>(extra.data()),extra.size()))return std::nullopt;
+        spec.clipmap=u32(extra,0);spec.map_entities=u32(extra,4);total+=8;
+    }
     if(total!=size)return std::nullopt;
     ZoneArena arena(sizes);
     for(unsigned i=0;i<9;++i)if(sizes[i]){

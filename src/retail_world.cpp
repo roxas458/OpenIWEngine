@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/iw3_runtime.hpp"
+#include "openiw/entities.hpp"
 #include <algorithm>
 #include <fstream>
 #include <miniz.h>
@@ -183,8 +184,14 @@ WorldReadResult read_inline_world_zone(Span zone){
     for(unsigned j=0;j<instances;++j)
         if(!append_static_instance(*mesh,std::move(models[j]),placement->subspan(j*76,76)))return fail("Invalid static instance placement");
     for(auto& range:mesh->ranges)if(range.lightmap>=maps->size())range.lightmap=255;
-    if(!normalize_mesh(*mesh))return fail("Invalid combined world geometry");
+    PreviewTransform transform;
+    if(!normalize_mesh(*mesh,&transform))return fail("Invalid combined world geometry");
     NativeScene scene{std::move(*mesh),std::move(*maps),std::move(embedded)};
+    if(!prefix->map_entities.empty()){
+        auto entities=parse_scene_entities(prefix->map_entities);
+        if(!entities)return fail("Invalid leading MapEnts text");
+        attach_scene_entities(scene,std::move(*entities),transform);
+    }
     return {std::move(scene),"Restricted static GfxWorld reconstructed"};
 }
 WorldReadResult read_inline_world_fastfile(const std::filesystem::path& file){

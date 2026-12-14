@@ -35,8 +35,8 @@ public final class ImportActivity extends Activity {
                 }
                 if(name==null)throw new IOException("Missing file name");
                 String lower=name.toLowerCase(Locale.ROOT);
-                String ext=lower.endsWith(".iwd")?".iwd":lower.endsWith(".iwi")?".iwi":lower.endsWith(".ff")?".ff":lower.endsWith(".obj")?".obj":lower.endsWith(".xmodel_export")?".xmodel_export":lower.endsWith(".d3dbsp")?".d3dbsp":"";
-                if(ext.isEmpty())throw new IOException("Choose IWD, IWI, FF, OBJ, XMODEL_EXPORT or D3DBSP");
+                String ext=lower.endsWith(".iwd")?".iwd":lower.endsWith(".iwi")?".iwi":lower.endsWith(".ff")?".ff":lower.endsWith(".obj")?".obj":lower.endsWith(".xmodel_export")?".xmodel_export":lower.endsWith(".d3dbsp")?".d3dbsp":lower.endsWith(".oiws")?".oiws":"";
+                if(ext.isEmpty())throw new IOException("Choose IWD, IWI, FF, OBJ, XMODEL_EXPORT, D3DBSP or OIWS");
                 File dir=new File(getFilesDir(),"game-data/"+(ext.equals(".ff")?"zone":"main"));
                 if(!dir.isDirectory()&&!dir.mkdirs())throw new IOException("Cannot create storage");
                 File target=new File(dir,UUID.randomUUID()+ext);

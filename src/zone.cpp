@@ -97,19 +97,25 @@ std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uin
     for(const auto& item:catalog->assets){
         // IW3 RawFile: name pointer, length, buffer pointer, then inline name and buffer.
         // Never skip unknown asset payloads or guess their serialized size.
-        if(item.type!=31||item.ref.kind!=ZoneRefKind::inline_data)break;
+        if((item.type!=31&&item.type!=15)||item.ref.kind!=ZoneRefKind::inline_data)break;
         if(bytes.size()-pos<12)return std::nullopt;
-        const auto name_ref=word(bytes,pos),length=word(bytes,pos+4),data_ref=word(bytes,pos+8);
+        const bool map=item.type==15;
+        const auto name_ref=word(bytes,pos),length=word(bytes,pos+(map?8:4)),data_ref=word(bytes,pos+(map?4:8));
         if(name_ref!=0xffffffffu||data_ref!=0xffffffffu)break;
         pos+=12;
-        if(length>16u*1024u*1024u)return std::nullopt;
+        if(length>(map?4u:16u)*1024u*1024u||(map&&!length))return std::nullopt;
         auto tail=bytes.subspan(pos,std::min<std::size_t>(bytes.size()-pos,4096));
         auto end=std::find(tail.begin(),tail.end(),0);
         if(end==tail.end()||end==tail.begin())return std::nullopt;
         const auto n=static_cast<std::size_t>(end-tail.begin());
         std::string name(reinterpret_cast<const char*>(tail.data()),n);pos+=n+1;
-        if(std::size_t(length)+1>bytes.size()-pos||bytes[pos+length]!=0)return std::nullopt;
-        pos+=std::size_t(length)+1;
+        const auto stored=std::size_t(length)+(map?0u:1u);
+        if(stored>bytes.size()-pos||!stored||bytes[pos+stored-1]!=0)return std::nullopt;
+        if(map){
+            if(!out.map_entities.empty())return std::nullopt;
+            out.map_entities.assign(reinterpret_cast<const char*>(bytes.data()+pos),stored-1);
+        }
+        pos+=stored;
         out.named.push_back({item.type,std::move(name),length});++out.next_asset;
     }
     out.next_offset=pos;return out;

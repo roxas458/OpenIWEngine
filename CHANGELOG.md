@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.15.0 — Native World Runtime & Entity Integration
+
+- Shared scene normalization, resolved collision geometry and generic start metadata; OIWS v2 backward-compatible reader.
+- Restricted leading inline MapEnts FastFile support, floor-checked initial placement and restart position.
+- Local WAV distance gain and generated pose-key sampling; no retail animation or audio bank playback.
+- OIWS import on Android and deterministic newest supported scene selection; avoid unnecessary copies of unshared embedded textures.
+- Add synthetic scene and prefix tests. Manual-only CI; no compilation, tests or original level validation performed.
+
 ## 0.14.0 — Native Character Controller & World Simulation
 
 - Experimental fixed-step capsule walking controller with gravity, slide contacts and floor start; generated neutral test room.

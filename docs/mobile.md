@@ -1,4 +1,4 @@
-# Mobile foundation 0.14.0
+# Mobile foundation 0.15.0
 
 This is a native asset-preview application, not a game. The default GPU path renders indexed mesh geometry with depth testing via Vulkan/Metal. CPU texture preview is a fallback. Touch drag and a logical left joystick rotate the camera. Hardware behavior and original game resources remain unverified.
 
@@ -30,16 +30,18 @@ CI packages an unsigned device IPA with source license notices. This is not inst
 
 For local builds prepare the shader header with Python 3 and glslangValidator on the host: `python3 tools/compile-shaders.py generated/mesh_shaders.hpp`. CI does this automatically before cross-compilation.
 
-Version 0.14.0 fixes the IPA packaging architecture check. Multiple materials are supported for static previews, with a bounded 64 MiB texture budget. The native app still does not load a playable world from FastFile. No original game assets are bundled.
+Version 0.15.0 fixes the IPA packaging architecture check. Multiple materials are supported for static previews, with a bounded 64 MiB texture budget. The native app still does not load a playable world from FastFile. No original game assets are bundled.
 
-Automatic GitHub Actions builds are disabled. The Native build and Mobile build workflows can still be dispatched manually. No 0.14.0 mobile validation has been performed.
+Automatic GitHub Actions builds are disabled. The Native build and Mobile build workflows can still be dispatched manually. No 0.15.0 mobile validation has been performed.
 
-Version 0.14.0 merges adjacent same-texture draw ranges in the current single-albedo pipeline. New runtime helpers are shared C++ code; mobile builds and performance have not been checked. Direct FastFile preview is a desktop command-line experiment for now.
+Version 0.15.0 merges adjacent same-texture draw ranges in the current single-albedo pipeline. New runtime helpers are shared C++ code; mobile builds and performance have not been checked. Direct FastFile preview is a desktop command-line experiment for now.
 
-Version 0.14.0 introduces dual-sampler preview shaders and a shared auxiliary GPU texture budget. The scene command-line path is experimental desktop tooling. Android/iOS builds and physical devices have not been validated; no automatic build is triggered.
+Version 0.15.0 introduces dual-sampler preview shaders and a shared auxiliary GPU texture budget. The scene command-line path is experimental desktop tooling. Android/iOS builds and physical devices have not been validated; no automatic build is triggered.
 
 The mesh backend can use 16-bit index buffers for eligible geometry. The direct FastFile world preview is currently a desktop CLI experiment. No mobile build or device performance test was run.
 
 The shared C++ core now fetches pinned Bullet 3.25 and builds its collision and linear math libraries only. Mobile build notices include the upstream license. Navigation is exposed through the desktop --explore option; touch movement code exists but no mobile mode selector or device validation is included. No mobile performance claims are made.
 
 For supported imported world previews, mobile attempts the walking controller and falls back to orbit mode if the floor start or collision initialization is unavailable. The left touch region has a dead zone and the right region controls view. Audio preview pauses when the app is suspended. No mobile builds or on-device tests were performed; no memory/performance benchmarks are claimed.
+
+Android import accepts OIWS files in addition to existing formats. iOS users may place an OIWS in the app's local main folder. With no explicit scene argument, the newest supported regular scene file is selected, with path order breaking timestamp ties. This is automatic file selection, not a graphical scene picker. Imported supported worlds may use the walking preview. No mobile build or device test was run.

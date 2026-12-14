@@ -45,3 +45,7 @@ Add `--explore` to a supported GPU preview. On desktop WASD moves the free camer
 ## 0.14.0 walking preview
 
 Use `openiw-window --navigation-demo` for the generated room, or add `--walk` to a supported imported scene. WASD and left touch move; mouse drag and right touch rotate the view. Gravity applies in preview units and vertical free flight is disabled in walking mode. Start selection uses a floor ray at the preview center and fails explicitly if unavailable. `--explore` retains free camera movement. `--wav <local.wav>` previews a user-provided WAV file. No original player, campaign logic or retail level validation is available.
+
+## 0.15.0
+
+The walking preview can use optional resolved collision triangles and generic scene start metadata from OIWS v2. Direct restricted FastFile loading can retain leading MapEnts metadata but does not automatically load retail clipMap. If no valid nearby floor exists for a start, the preview uses the existing center-floor check. Use `--orbit` to force orbit preview instead of automatic mobile walking; `--wav <file.wav> --spatial-audio` applies distance-based volume to a local WAV preview during exploration. This is not a full spatial audio system. Generated pose keys can be sampled by the internal animation API, but original XAnimParts playback and skinned deformation are not implemented.

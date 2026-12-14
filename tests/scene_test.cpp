@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-3.0-only
 #include "openiw/iw3_runtime.hpp"
+#include "openiw/animation.hpp"
 #include <bit>
 #include <chrono>
 #include <fstream>
@@ -49,6 +50,27 @@ int main(){
     for(unsigned i=0;i<9;++i)put(h,32+4*i,static_cast<std::uint32_t>(blocks[i].size()));
     {std::ofstream out(path,std::ios::binary);out.write(reinterpret_cast<const char*>(h.data()),h.size());for(auto b:blocks)if(!b.empty())out.write(reinterpret_cast<const char*>(b.data()),b.size());}
     if(!read_resolved_scene_file(path))return 5;
-    spec.instance_count=10001;if(assemble_resolved_scene(a,spec))return 6;
+    Bytes clipverts(36);f(clipverts,12,2);f(clipverts,32,2);
+    auto cv=store(a,4,clipverts);
+    Bytes clip(104);put(clip,88,3);put(clip,92,cv);put(clip,96,1);put(clip,100,ir);
+    spec.clipmap=store(a,4,clip);
+    std::string ents="{ \"classname\" \"info_player_start\" \"origin\" \"1 0 1\" \"angle\" \"90\" }";
+    Bytes text(ents.begin(),ents.end());text.push_back(0);
+    auto er=store(a,4,text);
+    Bytes map(12);put(map,4,er);put(map,8,static_cast<std::uint32_t>(text.size()));
+    spec.map_entities=store(a,4,map);
+    auto combined=assemble_resolved_scene(a,spec);
+    if(!combined||!combined->collision||combined->starts.size()!=1||combined->starts[0].origin!=std::array<float,3>{0,0,0}||
+       combined->collision->vertices[1].x!=combined->mesh.vertices[1].x)return 6;
+    h.resize(76);put(h,4,2);put(h,68,spec.clipmap);put(h,72,spec.map_entities);
+    blocks=a.views();
+    for(unsigned i=0;i<9;++i)put(h,32+4*i,static_cast<std::uint32_t>(blocks[i].size()));
+    {std::ofstream out(path,std::ios::binary|std::ios::trunc);out.write(reinterpret_cast<const char*>(h.data()),h.size());for(auto b:blocks)if(!b.empty())out.write(reinterpret_cast<const char*>(b.data()),b.size());}
+    auto loaded=read_resolved_scene_file(path);if(!loaded||!loaded->collision||loaded->starts.size()!=1)return 7;
+    spec.instance_count=10001;if(assemble_resolved_scene(a,spec))return 8;
+    Bone first,second;first.rotation=second.rotation={0,0,0,1};second.translation={2,0,0};
+    std::array<PoseKey,2> keys{{{0,{first}},{2,{second}}}};
+    auto pose_sample=sample_pose_keys(keys,3,true);
+    if(!pose_sample||(*pose_sample)[0].translation[0]!=1.f)return 9;
     return 0;
 }

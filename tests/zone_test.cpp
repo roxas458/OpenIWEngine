@@ -26,5 +26,13 @@ int main(){
     std::istringstream obj("v 0 0 0\nv 1 0 0\nv 0 1 0\nv 1 1 0\nusemtl stone\nf 1 2 3\nusemtl wood\nf 2 4 3\n");
     auto mesh=openiw::read_obj(obj);
     if(!mesh||mesh->ranges.size()!=2||mesh->ranges[0].material!="stone"||mesh->ranges[1].first!=3||mesh->ranges[1].material!="wood")return 6;
+    openiw::Bytes map(76);put(map,52,2);put(map,56,0xffffffffu);
+    put(map,60,15);put(map,64,0xffffffffu);put(map,68,16);put(map,72,0xffffffffu);
+    const std::string entities="{ \"classname\" \"worldspawn\" }";
+    map.resize(88);put(map,76,0xffffffffu);put(map,80,0xffffffffu);put(map,84,static_cast<std::uint32_t>(entities.size()+1));
+    map.insert(map.end(),{'m',0});map.insert(map.end(),entities.begin(),entities.end());map.push_back(0);
+    auto prefix=openiw::deserialize_zone_prefix(map);
+    if(!prefix||prefix->next_asset!=1||prefix->next_offset!=map.size()||prefix->map_entities!=entities)return 7;
+    map.pop_back();if(openiw::deserialize_zone_prefix(map))return 8;
     return 0;
 }

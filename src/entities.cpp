@@ -72,6 +72,17 @@ std::vector<SceneStart> scene_starts(std::span<const SceneEntity> entities){
         result.push_back(p);
     }return result;
 }
+void attach_scene_entities(NativeScene& scene,std::vector<SceneEntity> entities,const PreviewTransform& transform){
+    scene.starts=scene_starts(entities);
+    for(auto& s:scene.starts){
+        s.origin=transform.apply({s.origin[0],s.origin[2],-s.origin[1]});
+        s.yaw=(90.f-s.yaw)*.017453292519943295f;
+    }
+    std::erase_if(scene.starts,[](const SceneStart& s){
+        return !std::all_of(s.origin.begin(),s.origin.end(),[](float v){return std::isfinite(v)&&std::abs(v)<=2.f;});
+    });
+    scene.entities=std::move(entities);
+}
 std::optional<Mesh> read_resolved_clip_triangles(const ZoneArena& arena,std::uint32_t ptr){
     // PC32 clipMap leading fields; explicit resolved reference only. Brushes are not decoded.
     auto h=arena.resolve(ptr,104);if(!h)return std::nullopt;

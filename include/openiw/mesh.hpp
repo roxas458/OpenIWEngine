@@ -10,7 +10,13 @@ struct Mesh { std::vector<Vertex> vertices; std::vector<std::uint32_t> indices; 
 Mesh sample_mesh();
 std::optional<Mesh> read_obj(std::istream& in);
 void add_mesh_range(Mesh& mesh,std::uint32_t first,std::string material);
-bool normalize_mesh(Mesh& mesh);
+struct PreviewTransform {
+    std::array<float,3> center{};
+    float scale{1.f};
+    std::array<float,3> apply(std::array<float,3> p)const;
+    bool apply_to(Mesh& mesh)const;
+};
+bool normalize_mesh(Mesh& mesh,PreviewTransform* transform=nullptr);
 std::optional<Mesh> read_xmodel_export(std::istream& in);
 std::optional<Mesh> read_iw3_bsp(std::span<const std::uint8_t> bytes);
 enum class NativeGeometryKind { xsurface, gfxworld };

@@ -17,7 +17,7 @@ public:
     ~SceneCollision();
     bool init(const Mesh&);
     bool ready()const;
-    std::optional<std::array<float,3>> floor_start(float x,float z)const;
+    std::optional<std::array<float,3>> floor_start(float x,float z,float reference_y=2.f,float depth=4.f)const;
     std::array<float,3> slide_capsule(std::array<float,3> from,std::array<float,3> delta,bool& grounded)const;
     // Sphere sweep in normalized preview coordinates, not a retail character controller.
     std::array<float,3> move(std::array<float,3> from,std::array<float,3> delta)const;
@@ -27,7 +27,8 @@ struct WalkController {
     std::array<float,3> center{};
     float vertical_speed{},accumulator{};
     bool grounded{},active{};
-    bool reset(const SceneCollision&,float x=0,float z=0);
+    std::array<float,3> restart_center{};
+    bool reset(const SceneCollision&,float x=0,float z=0,float reference_y=2.f,float depth=4.f);
     void update(const SceneCollision&,float side,float forward,float seconds);
 };
 Mesh navigation_demo();

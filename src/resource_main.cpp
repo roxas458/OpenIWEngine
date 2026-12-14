@@ -25,12 +25,12 @@ int main(int argc, char** argv) {
         auto result=openiw::read_inline_world_fastfile(argv[2]);
         std::cout<<result.diagnostic<<'\n';
         if(!result.scene)return 1;
-        std::cout<<"Vertices: "<<result.scene->mesh.vertices.size()<<" | indices: "<<result.scene->mesh.indices.size()<<" | embedded images: "<<result.scene->embedded.size()<<'\n';return 0;
+        std::cout<<"Vertices: "<<result.scene->mesh.vertices.size()<<" | indices: "<<result.scene->mesh.indices.size()<<" | entities: "<<result.scene->entities.size()<<" | start markers: "<<result.scene->starts.size()<<" | embedded images: "<<result.scene->embedded.size()<<'\n';return 0;
     }
     if(argc==3&&std::string_view(argv[1])=="scene"){
         auto scene=openiw::read_resolved_scene_file(argv[2]);
         if(!scene){std::cerr<<"Invalid resolved scene container\n";return 1;}
-        std::cout<<"Vertices: "<<scene->mesh.vertices.size()<<" | indices: "<<scene->mesh.indices.size()<<" | lightmaps: "<<scene->lightmaps.size()<<'\n';return 0;
+        std::cout<<"Vertices: "<<scene->mesh.vertices.size()<<" | indices: "<<scene->mesh.indices.size()<<" | collision triangles: "<<(scene->collision?scene->collision->indices.size()/3:0)<<" | start markers: "<<scene->starts.size()<<" | lightmaps: "<<scene->lightmaps.size()<<'\n';return 0;
     }
     if(argc==3&&std::string_view(argv[1])=="zone-model"){
         auto model=openiw::read_inline_xmodel_fastfile(argv[2]);
@@ -41,7 +41,7 @@ int main(int argc, char** argv) {
     if(argc==3&&std::string_view(argv[1])=="zone-prefix"){
         auto result=openiw::deserialize_zone_file(argv[2]);
         if(!result){std::cerr<<"Invalid or oversized zone\n";return 1;}
-        std::cout<<"Decoded leading RawFile assets: "<<result->named.size()<<"\nNext asset index: "<<result->next_asset<<"\n";
+        std::cout<<"Decoded leading RawFile/MapEnts assets: "<<result->named.size()<<"\nNext asset index: "<<result->next_asset<<"\n";
         for(const auto& item:result->named)std::cout<<item.name<<" ("<<item.payload_size<<" bytes)\n";
         std::cout<<"Stops at first unsupported asset; no world payload loaded\n";return 0;
     }

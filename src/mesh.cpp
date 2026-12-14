@@ -26,7 +26,20 @@ void add_mesh_range(Mesh& m,std::uint32_t first,std::string material){
         m.ranges.back().count+=count;
     else m.ranges.push_back({first,count,std::move(material)});
 }
-bool normalize_mesh(Mesh& m){
+std::array<float,3> PreviewTransform::apply(std::array<float,3> p)const{
+    for(unsigned i=0;i<3;++i)p[i]=(p[i]-center[i])*scale;
+    return p;
+}
+bool PreviewTransform::apply_to(Mesh& mesh)const{
+    if(!std::isfinite(scale)||scale<=0)return false;
+    for(const auto& v:mesh.vertices){
+        auto p=apply({v.x,v.y,v.z});
+        for(auto x:p)if(!std::isfinite(x)||std::abs(x)>1e5f)return false;
+    }
+    for(auto& v:mesh.vertices){auto p=apply({v.x,v.y,v.z});v.x=p[0];v.y=p[1];v.z=p[2];}
+    return true;
+}
+bool normalize_mesh(Mesh& m,PreviewTransform* transform){
     if(m.vertices.empty()||m.indices.empty())return false;
     float lo[3]={m.vertices[0].x,m.vertices[0].y,m.vertices[0].z},hi[3]={lo[0],lo[1],lo[2]};
     for(auto& v:m.vertices){
@@ -36,7 +49,9 @@ bool normalize_mesh(Mesh& m){
     }
     const float extent=std::max({hi[0]-lo[0],hi[1]-lo[1],hi[2]-lo[2]});
     if(extent<1e-8f)return false;
-    for(auto& v:m.vertices){v.x=(v.x-(lo[0]+hi[0])*.5f)*2/extent;v.y=(v.y-(lo[1]+hi[1])*.5f)*2/extent;v.z=(v.z-(lo[2]+hi[2])*.5f)*2/extent;}
+    PreviewTransform t{{(lo[0]+hi[0])*.5f,(lo[1]+hi[1])*.5f,(lo[2]+hi[2])*.5f},2.f/extent};
+    if(!t.apply_to(m))return false;
+    if(transform)*transform=t;
     return true;
 }
 namespace {
