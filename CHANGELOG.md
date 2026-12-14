@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.0 — Native Archive Loading & Graphics Foundation
+
+- ZIP/IWD mounting, path normalization, bounded memory reads and VFS override order.
+- IW3 unsigned PC FastFile header recognition; limited IWI v6 BGRA8 decode.
+- SDL3 native window and optional Vulkan extension probe.
+- Synthetic resource and headless rendering tests; packaged CI builds.
+- Not a playable runtime; original game data and physical GPU behavior unverified.
+
 ## 0.2.0 — Native Filesystem & Asset Integration
 
 - Read-only asset catalog with deterministic paths, extension classification and byte sizes.

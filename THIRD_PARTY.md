@@ -13,3 +13,11 @@ All upstream copyright and license notices remain intact in their respective rep
 ## Excluded engine source
 
 KisakCOD is not imported: upstream access returned HTTP 451 with a DMCA block. No mirrors or alternate copies are used. Other reconstructed engines remain excluded pending provenance and license review.
+
+## Native build dependencies
+
+- miniz 3.0.2: https://github.com/richgel999/miniz/tree/293d4db1b7d0ffee9756d035b9ac6f7431ef8492 — upstream MIT license and notices, retained; used for ZIP reads and synthetic ZIP fixtures.
+- SDL 3.2.10: https://github.com/libsdl-org/SDL/tree/877399b2b2cf21e67554ed9046410f268ce1d1b2 — zlib license, retained; static window and renderer dependency.
+- Format research: OpenAssetTools pinned revision, src/ObjImage/Image/IwiTypes.h and IwiLoader.cpp; src/ZoneCommon/Game/IW3/ZoneConstantsIW3.h. Original byte-wise implementation limited to the documented fields and subset; no upstream code history rewritten.
+
+CI packages include the project license and upstream license files. Corresponding source and build instructions are available through this repository and the pinned dependency revisions.

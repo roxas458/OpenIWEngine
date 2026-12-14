@@ -16,23 +16,23 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@v4
-      - name: Configure
-        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON
+      - name: Linux display dependencies
+        if: runner.os == 'Linux'
+        run: sudo apt-get update && sudo apt-get install -y libx11-dev libxext-dev libxrandr-dev libxcursor-dev libxi-dev libxfixes-dev libxss-dev libxkbcommon-dev libgl1-mesa-dev
+      - name: Configure Windows
+        if: runner.os == 'Windows'
+        run: cmake -S . -B build -A x64 -DBUILD_TESTING=ON -DOPENIW_BUILD_WINDOW=ON
+      - name: Configure Linux
+        if: runner.os == 'Linux'
+        run: cmake -S . -B build -DCMAKE_BUILD_TYPE=Release -DBUILD_TESTING=ON -DOPENIW_BUILD_WINDOW=ON
       - name: Compile
-        run: cmake --build build --config Release --parallel
+        run: cmake --build build --config Release --parallel 2
       - name: Test
         run: ctest --test-dir build -C Release --output-on-failure
-      - name: Upload Windows CLI
-        if: runner.os == 'Windows'
-        uses: actions/upload-artifact@v4
+      - name: Package
+        run: cmake --install build --config Release --prefix package
+      - uses: actions/upload-artifact@v4
         with:
-          name: OpenIWEngine-0.2.0-windows-x64
-          path: build/Release/openiw-inspect.exe
-          if-no-files-found: error
-      - name: Upload Linux CLI
-        if: runner.os == 'Linux'
-        uses: actions/upload-artifact@v4
-        with:
-          name: OpenIWEngine-0.2.0-linux-x64
-          path: build/openiw-inspect
+          name: OpenIWEngine-0.3.0-${{ matrix.os }}-x64
+          path: package/
           if-no-files-found: error

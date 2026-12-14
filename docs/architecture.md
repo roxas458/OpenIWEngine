@@ -12,3 +12,11 @@ Future rendering backends will consume engine-owned texture and mesh descriptors
 
 ## Asset tooling
 The separately compiled OpenAssetTools CLI is optional. Configure the CMake cache variables OPENIW_OAT_UNLINKER and OPENIW_OAT_ZONE and build target openiw-oat-list to run its documented --list mode. No extraction is requested. Upstream documentation and the pinned revision define supported formats; see THIRD_PARTY.md. Real game files are not included in CI.
+
+## 0.3.0 implementation
+
+VFS mounts ZIP-compatible IWD archives read-only, with 512 MiB per archive, 1 GiB total, 64 MiB per asset and entry-count caps. Later mounts override earlier ones. Paths use ASCII case folding, slash normalization, and rejection of absolute, empty, dot and parent components. Nothing is extracted to disk. Memory backing is intentionally simple and not suitable for a complete installation yet. Encrypted entries are rejected. Loose-file mounts are not implemented.
+
+FastFile recognizes only IWffu100 + little-endian version 5, not payloads. IWI v6 decode accepts only 2D BGRA8, no mipmaps, no streaming, depth 1, exact size and bounded dimensions. DXT, wavelet, cube and volume images are not decoded. Synthetic fixtures validate behavior, not compatibility with shipped game archives.
+
+SDL3 provides an ordinary window and renderer clear/present loop; the Vulkan probe requests a Vulkan-capable window and required instance extensions but creates no instance, device, swapchain or pipelines. CI exercises a hidden software frame with the dummy video driver; physical display and Vulkan are not tested.
