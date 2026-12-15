@@ -276,7 +276,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.18.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.18.1 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -422,7 +422,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.18.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.18.1",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;

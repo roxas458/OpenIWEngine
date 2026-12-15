@@ -28,3 +28,7 @@ Current checkpoint: validation candidate. Consult GitHub Actions for run results
 ## 0.18.0 checkpoint
 
 0.17.0 native CI: Windows and Linux 15/15 tests each, both Mesa Vulkan smoke checks passed. Android APK and unsigned ARM64 iOS IPA packaged. Local user reported successful Windows test room rendering, movement and wall collision. Local Shipment audit on 0.17.0: inflate OK (47,551,332 bytes), catalog OK (540 assets), prefix 0, first unsupported type 5. The 0.18.0 synthetic technique parser tests do not establish retail compatibility. Repeat the read-only zone-audit command on the same local file using the new binary and report the decoded count, offset and reason. No retail file is included in this repository.
+
+## 0.18.1 checkpoint
+
+0.18.0 Windows and Linux builds succeeded (16/16 CTest each); both Linux Vulkan smoke checks passed. Run: https://github.com/roxas458/OpenIWEngine/actions/runs/49364635351 . 0.18.1 adds parser hardening and tests. No retail retest has been received; no retail rendering claim is made. Mobile builds are not part of this checkpoint.

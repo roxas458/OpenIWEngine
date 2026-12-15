@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.18.1 — Asset Loader Stability & Diagnostics
+
+- Bound cumulative name storage in prefix and dependency tables.
+- Preserve the last fully decoded asset position when a simple asset fails.
+- Report completed graphics reference reuse and shader-byte counts; distinguish world not reached from world decoder failure.
+- Add systematic truncation, single-byte mutation and top-level alias regression checks.
+- Desktop 0.18.0 validation succeeded (16/16 tests per OS); 0.18.1 requires its own validation.
+
 ## 0.18.0 — Retail Asset Dependency & TechniqueSet Runtime
 
 - Add bounded MaterialTechniqueSet prefix traversal, nested graphics records, typed reusable offsets and insertion alias handling.

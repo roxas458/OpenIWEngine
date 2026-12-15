@@ -19,6 +19,10 @@ class TechniqueReader {
     std::map<std::uint32_t,Entry> objects_;
     std::size_t pos_{};
     std::string error_;
+    std::size_t name_bytes_{};
+    std::size_t reused_{};
+    std::size_t shader_bytes_{};
+    static constexpr std::size_t name_budget=16u*1024u*1024u;
     static constexpr std::uint32_t inline_ref=0xffffffffu,insert_ref=0xfffffffeu;
     bool fail(const char* field){if(error_.empty())error_=field;return false;}
     std::optional<Span> take(std::size_t n){
@@ -33,17 +37,27 @@ class TechniqueReader {
     }
     bool remember(std::uint32_t ref,Kind kind,std::string name={}){
         if(objects_.size()>=250000)return fail("reference limit");
-        return objects_.emplace(ref,Entry{kind,std::move(name)}).second||fail("duplicate allocation");
+        if(name.size()>name_budget-name_bytes_)return fail("reference name memory budget");
+        auto count=name.size();
+        if(!objects_.emplace(ref,Entry{kind,std::move(name)}).second)return fail("duplicate allocation");
+        name_bytes_+=count;
+        return true;
     }
     bool known(std::uint32_t ptr,Kind kind){
         auto it=objects_.find(ptr);
-        return (it!=objects_.end()&&it->second.kind==kind)||fail("unresolved or mismatched reusable reference");
+        if(it==objects_.end()||it->second.kind!=kind){
+            if(error_.empty())error_="unresolved or mismatched reusable reference: "+std::to_string(ptr);
+            return false;
+        }
+        ++reused_;
+        return true;
     }
     std::optional<std::string> string(std::uint32_t ptr){
         if(ptr!=inline_ref){
             if(!known(ptr,Kind::string))return std::nullopt;
             return objects_.at(ptr).name;
         }
+        if(pos_>bytes_.size()){fail("invalid string position");return std::nullopt;}
         auto tail=bytes_.subspan(pos_,std::min<std::size_t>(bytes_.size()-pos_,4096));
         auto end=std::find(tail.begin(),tail.end(),0);
         if(end==tail.end()||end==tail.begin()){fail("invalid name");return std::nullopt;}
@@ -77,14 +91,18 @@ class TechniqueReader {
         if(!ref||!h)return false;
         auto name=string(t32(*h,0));if(!name)return false;
         auto count=t16(*h,12),program=t32(*h,8);
-        if(count){if(!fixed(program,Kind::program,std::size_t(count)*4,4,false))return false;}
+        if(count){
+            auto length=std::size_t(count)*4;
+            if(!fixed(program,Kind::program,length,4,false))return false;
+            shader_bytes_+=length;
+        }
         else if(program)return fail("shader program with zero size");
         return remember(*ref,kind,std::move(*name));
     }
     bool technique(std::uint32_t ptr){
         if(!ptr)return true;
         if(ptr!=inline_ref)return known(ptr,Kind::technique);
-        if(bytes_.size()-pos_<8)return fail("truncated technique header");
+        if(pos_>bytes_.size()||bytes_.size()-pos_<8)return fail("truncated technique header");
         auto count=t16(bytes_,pos_+6);
         if(count>256)return fail("technique pass count");
         auto ref=reserve(8+std::size_t(count)*20,4);
@@ -139,6 +157,7 @@ public:
     }
     std::optional<std::string> read(std::size_t at,ZoneRef source,std::size_t index){
         pos_=at;error_.clear();
+        if(at>bytes_.size()||index>=catalog_.assets.size()){fail("invalid asset cursor");return std::nullopt;}
         if(!tracking_){fail("virtual block accounting unavailable");return std::nullopt;}
         std::optional<std::uint32_t> alias;
         auto kind=source.kind;
@@ -163,6 +182,8 @@ public:
         return name;
     }
     std::size_t offset()const{return pos_;}
+    std::size_t reused()const{return reused_;}
+    std::size_t shader_bytes()const{return shader_bytes_;}
     const std::string& error()const{return error_;}
 };
 }

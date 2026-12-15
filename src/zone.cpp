@@ -96,6 +96,8 @@ std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uin
     if(!catalog)return std::nullopt;
     ZonePrefixResult out;std::size_t pos=catalog->content_offset;
     detail::TechniqueReader graphics(bytes,*catalog);
+    std::size_t name_bytes=0;
+    constexpr std::size_t name_budget=16u*1024u*1024u;
     for(const auto& item:catalog->assets){
         // IW3 RawFile: name pointer, length, buffer pointer, then inline name and buffer.
         // Never skip unknown asset payloads or guess their serialized size.
@@ -103,30 +105,37 @@ std::optional<ZonePrefixResult> deserialize_zone_prefix(std::span<const std::uin
             auto name=graphics.read(pos,item.ref,out.next_asset);
             if(!name){out.stop_reason="MaterialTechniqueSet: "+graphics.error();out.stop_offset=graphics.offset();break;}
             auto end=graphics.offset();
+            if(name->size()>name_budget-name_bytes){out.stop_reason="Prefix name memory budget";out.stop_offset=pos;break;}
+            name_bytes+=name->size();
+            out.reused_graphics_refs=graphics.reused();out.shader_bytes=graphics.shader_bytes();
             out.named.push_back({item.type,std::move(*name),end-pos});++out.next_asset;pos=end;continue;
         }
         if((item.type!=31&&item.type!=15)||item.ref.kind!=ZoneRefKind::inline_data){
             out.stop_reason="Unsupported asset type or reference: "+std::to_string(item.type);out.stop_offset=pos;break;
         }
-        if(bytes.size()-pos<12)return std::nullopt;
+        const auto start=pos;
+        auto stop=[&](const char* reason){out.stop_reason=reason;out.stop_offset=pos;pos=start;};
+        if(bytes.size()-pos<12){stop("Truncated simple asset header");break;}
         const bool map=item.type==15;
         const auto name_ref=word(bytes,pos),length=word(bytes,pos+(map?8:4)),data_ref=word(bytes,pos+(map?4:8));
-        if(name_ref!=0xffffffffu||data_ref!=0xffffffffu)break;
+        if(name_ref!=0xffffffffu||data_ref!=0xffffffffu){stop("Unsupported simple asset reference");break;}
         pos+=12;
-        if(length>(map?4u:16u)*1024u*1024u||(map&&!length))return std::nullopt;
+        if(length>(map?4u:16u)*1024u*1024u||(map&&!length)){stop("Invalid simple asset size");break;}
         auto tail=bytes.subspan(pos,std::min<std::size_t>(bytes.size()-pos,4096));
         auto end=std::find(tail.begin(),tail.end(),0);
-        if(end==tail.end()||end==tail.begin())return std::nullopt;
+        if(end==tail.end()||end==tail.begin()){stop("Invalid simple asset name");break;}
         const auto n=static_cast<std::size_t>(end-tail.begin());
+        if(n>name_budget-name_bytes){stop("Prefix name memory budget");break;}
         std::string name(reinterpret_cast<const char*>(tail.data()),n);pos+=n+1;
         const auto stored=std::size_t(length)+(map?0u:1u);
-        if(stored>bytes.size()-pos||!stored||bytes[pos+stored-1]!=0)return std::nullopt;
+        if(stored>bytes.size()-pos||!stored||bytes[pos+stored-1]!=0){stop("Invalid simple asset payload");break;}
         if(map){
-            if(out.has_map_entities)return std::nullopt;
+            if(out.has_map_entities){stop("Duplicate MapEnts record");break;}
             out.has_map_entities=true;
             out.map_entities.assign(reinterpret_cast<const char*>(bytes.data()+pos),stored-1);
         }
         pos+=stored;
+        name_bytes+=name.size();
         graphics.simple(item.type,name,stored);
         out.named.push_back({item.type,std::move(name),length});++out.next_asset;
     }

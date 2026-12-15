@@ -2,20 +2,20 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.18.0-blue)
+![Version](https://img.shields.io/badge/version-0.18.1-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.18.0 — Retail Asset Dependency & TechniqueSet Runtime
+## Version 0.18.1 — Retail Asset Dependency & TechniqueSet Runtime
 
 - Experimental PC32 MaterialTechniqueSet prefix traversal: 34 technique references, passes, vertex declarations, shader program bytes, argument arrays and literal constants.
 - Logical virtual-block accounting and typed backward references to already parsed objects; top-level insert aliases for technique sets.
 - Sequential supported prefix parsing and precise failure offsets. No D3D9 bytecode execution or shader conversion.
 - 0.17.0 passed all four platform builds and 15 synthetic tests on each desktop OS. A local Windows test reported working navigation and wall collision.
-- Retail Shipment FastFile inflation and catalog reading succeeded on 0.17.0 (540 records, including 164 technique sets); its world payload did not load. The 0.18.0 parser still requires retail validation.
+- Retail Shipment FastFile inflation and catalog reading succeeded on 0.17.0 (540 records, including 164 technique sets); its world payload did not load. The 0.18.1 parser still requires retail validation.
 
 ## Build the native foundation
 
@@ -84,8 +84,10 @@ Maintained by [roxas458](https://github.com/roxas458). No original game assets o
 
 ## Manual CI
 
-Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.18.0 is unverified until manually compiled and tested.
+Both Native build and Mobile build workflows are available from GitHub Actions via Run workflow. Pushes and pull requests no longer start a build automatically. Version 0.18.1 is unverified until manually compiled and tested.
 
 ## Validation checkpoint
 
 Before adding more runtime features, run the manual Native build and Mobile build workflows and inspect the results. See [the validation checklist](docs/validation.md). No proprietary game data is needed for synthetic tests. Retail files, if available locally, should only be used as private read-only inputs.
+
+0.18.1 adds bounded reference-name storage, transactional prefix failure reporting, graphics reference and shader-byte diagnostics, and systematic truncation/mutation checks. Original world loading is not validated.

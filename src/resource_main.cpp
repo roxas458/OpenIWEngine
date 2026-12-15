@@ -21,6 +21,12 @@ int main(int argc, char** argv) {
         if(!prefix){std::cout<<"stage=prefix status=invalid\n";return 1;}
         std::cout<<"stage=prefix decoded="<<prefix->next_asset<<" of "<<catalog->assets.size()<<" next_offset="<<prefix->next_offset<<'\n';
         if(!prefix->stop_reason.empty())std::cout<<"stage=prefix stop_offset="<<prefix->stop_offset<<" detail="<<prefix->stop_reason<<'\n';
+        std::cout<<"stage=graphics reused_refs="<<prefix->reused_graphics_refs<<" shader_bytes="<<prefix->shader_bytes<<'\n';
+        if(prefix->next_asset>=catalog->assets.size()||catalog->assets[prefix->next_asset].type!=16||catalog->assets[prefix->next_asset].ref.kind!=openiw::ZoneRefKind::inline_data){
+            std::cout<<"stage=world status=not_reached";
+            if(prefix->next_asset<catalog->assets.size())std::cout<<" next_type="<<catalog->assets[prefix->next_asset].type;
+            std::cout<<'\n';return 1;
+        }
         auto world=openiw::read_inline_world_zone(*zone);
         std::cout<<"stage=world status="<<(world.scene?"ok":"unsupported_or_invalid")<<" detail="<<world.diagnostic<<'\n';
         if(!world.scene)return 1;
