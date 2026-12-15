@@ -143,17 +143,17 @@ openiw::Texture preview_asset(const fs::path& root){
     }
     return openiw::checker_texture();
 }
-std::optional<openiw::Texture> read_image(const fs::path& path){
+std::optional<openiw::Texture> read_image(const fs::path& path,std::size_t budget=64u*1024u*1024u){
     std::error_code ec;
     auto size=fs::file_size(path,ec);
     if(ec||size>64u*1024u*1024u)return std::nullopt;
     std::ifstream in(path,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
     if(!in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return std::nullopt;
-    return openiw::decode_iwi6(bytes);
+    return openiw::decode_iwi6(bytes,budget);
 }
-std::map<std::string,openiw::Texture> material_images(const fs::path& root,const openiw::Mesh& mesh){
+std::map<std::string,openiw::Texture> material_images(const fs::path& root,const openiw::Mesh& mesh,std::size_t budget=64u*1024u*1024u){
     std::map<std::string,openiw::Texture> result;
-    if(root.empty())return result;
+    if(root.empty()||!budget)return result;
     std::set<std::string> names;
     for(const auto& range:mesh.ranges)if(!range.material.empty())names.insert(range.material);
     if(names.empty()&&!mesh.texture_name.empty())names.insert(mesh.texture_name);
@@ -163,7 +163,6 @@ std::map<std::string,openiw::Texture> material_images(const fs::path& root,const
     for(const auto& item:catalog.entries)if(item.kind==openiw::AssetKind::iwd_archive){
         std::string error;vfs.mount_iwd(root/item.path,error);
     }
-    std::size_t budget=64u*1024u*1024u;
     unsigned attempted=0;
     for(const auto& name:names){
         if(++attempted>128||budget==0)break;
@@ -176,9 +175,9 @@ std::map<std::string,openiw::Texture> material_images(const fs::path& root,const
         for(const auto& item:catalog.entries){
             if(item.kind!=openiw::AssetKind::image)continue;
             auto leaf=openiw::virtual_path("images/"+fs::path(item.path).filename().string());
-            if(leaf==key){image=read_image(root/item.path);if(image)break;}
+            if(leaf==key){image=read_image(root/item.path,budget);if(image)break;}
         }
-        if(!image)if(auto data=vfs.read(*key))image=openiw::decode_iwi6(*data);
+        if(!image)if(auto data=vfs.read(*key))image=openiw::decode_iwi6(*data,budget);
         if(image&&image->rgba.size()<=budget){
             budget-=image->rgba.size();SDL_Log("Material resolved: %s",key->c_str());
             result.emplace(name,std::move(*image));
@@ -204,6 +203,7 @@ struct GpuImage {
         image=nullptr;transfer=nullptr;
     }
     bool frame(SDL_Window* window,const openiw::Bytes& pixels){
+        if(pixels.size()!=std::size_t(openiw::preview_width)*openiw::preview_height*4)return false;
         void* p=SDL_MapGPUTransferBuffer(gpu,transfer,true);if(!p)return false;
         std::memcpy(p,pixels.data(),pixels.size());SDL_UnmapGPUTransferBuffer(gpu,transfer);
         auto* cmd=SDL_AcquireGPUCommandBuffer(gpu);if(!cmd)return false;
@@ -213,6 +213,7 @@ struct GpuImage {
         }
         if(swap){
             auto* copy=SDL_BeginGPUCopyPass(cmd);
+            if(!copy){SDL_SubmitGPUCommandBuffer(cmd);return false;}
             SDL_GPUTextureTransferInfo src{};src.transfer_buffer=transfer;
             src.pixels_per_row=openiw::preview_width;src.rows_per_layer=openiw::preview_height;
             SDL_GPUTextureRegion dst{};dst.texture=image;dst.w=openiw::preview_width;dst.h=openiw::preview_height;dst.d=1;
@@ -276,7 +277,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.18.1 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.19.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -374,7 +375,7 @@ int main(int argc,char** argv){
     std::size_t light_budget=64u*1024u*1024u;
     for(const auto& [key,value]:materials){(void)key;light_budget-=std::min(light_budget,value.rgba.size());}
     if(!explicit_lightmap.empty()){
-        auto lm=read_image(explicit_lightmap);
+        auto lm=read_image(explicit_lightmap,light_budget);
         if(!lm||lm->rgba.size()>light_budget){SDL_Log("Invalid or oversized lightmap");SDL_Quit();return 1;}
         if(mesh.ranges.empty())mesh.ranges.push_back({0,static_cast<std::uint32_t>(mesh.indices.size()),{},0});
         for(auto& range:mesh.ranges)range.lightmap=0;
@@ -383,14 +384,21 @@ int main(int argc,char** argv){
         // Reuse the local IWI material lookup for named primary lightmaps.
         openiw::Mesh hints;
         for(const auto& lm:scene_lightmaps)if(!lm.primary.empty())hints.ranges.push_back({0,0,lm.primary});
-        auto images=material_images(root,hints);
+        auto images=material_images(root,hints,light_budget);
+        std::map<std::string,unsigned> remaining;
+        for(const auto& lm:scene_lightmaps)++remaining[lm.primary];
         for(unsigned slot=0;slot<scene_lightmaps.size();++slot){
+            const bool last=--remaining[scene_lightmaps[slot].primary]==0;
             auto emb=embedded.find(scene_lightmaps[slot].primary);
-            if(emb!=embedded.end()&&emb->second.rgba.size()<=light_budget){light_budget-=emb->second.rgba.size();lightmaps.emplace(slot,emb->second);continue;}
+            if(emb!=embedded.end()&&emb->second.rgba.size()<=light_budget){light_budget-=emb->second.rgba.size();
+                if(last){lightmaps.emplace(slot,std::move(emb->second));embedded.erase(emb);}
+                else lightmaps.emplace(slot,emb->second);
+                continue;}
             auto it=images.find(scene_lightmaps[slot].primary);
             if(it!=images.end()&&it->second.rgba.size()<=light_budget){
                 light_budget-=it->second.rgba.size();
-                lightmaps.emplace(slot,it->second);
+                if(last){lightmaps.emplace(slot,std::move(it->second));images.erase(it);}
+                else lightmaps.emplace(slot,it->second);
             }
         }
     }
@@ -422,7 +430,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.18.1",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.19.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;

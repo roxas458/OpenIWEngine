@@ -70,3 +70,5 @@ No dependency version or licensing change. The optional resolved clipMap MapEnts
 ## 0.18.0
 
 PC32 graphics layout and stream allocation facts researched from pinned OpenAssetTools MaterialTechniqueSet.txt, IW3_Assets.h and zone loader sources. New bounded traversal code and synthetic fixtures are independently authored; no game shader bytecode is distributed.
+
+0.19.0 IWI6 format and material semantic facts reference pinned OpenAssetTools IwiTypes.h, IwiLoader.cpp and IW3_Assets.h. No original assets or shader programs included.

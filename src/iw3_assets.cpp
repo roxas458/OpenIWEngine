@@ -67,16 +67,25 @@ std::optional<NativeMaterial> read_resolved_material(const ZoneArena& a,std::uin
     auto h=a.resolve(ptr,80);if(!h)return std::nullopt;
     auto n=name(a,u32(*h,0));if(!n)return std::nullopt;
     NativeMaterial result;result.name=std::move(*n);
+    if(auto ref=u32(*h,64)){
+        auto technique=a.resolve(ref,148);
+        if(!technique)return std::nullopt;
+        auto label=name(a,u32(*technique,0));if(!label)return std::nullopt;
+        result.technique_set=std::move(*label);
+    }
     const unsigned count=(*h)[58];
     if(!count)return result;
     auto table=a.resolve(u32(*h,68),std::size_t(count)*12);if(!table)return std::nullopt;
     for(unsigned i=0;i<count;++i){
         auto entry=table->subspan(i*12,12);
-        // Only ordinary color maps are used as albedo; water/other unions are not dereferenced.
-        if(entry[7]!=2)continue;
-        auto image=read_resolved_image(a,u32(entry,8));if(!image)return std::nullopt;
+        // Metadata for supported 2D image bindings; do not interpret water or unknown unions.
+        const auto semantic=entry[7];
+        if(semantic!=0&&semantic!=1&&semantic!=2&&semantic!=5&&semantic!=8){++result.unsupported_bindings;continue;}
+        auto ref=u32(entry,8);if(!ref){++result.unsupported_bindings;continue;}
+        auto image=read_resolved_image(a,ref);if(!image)return std::nullopt;
+        result.bindings.push_back({image->name,u32(entry,0),semantic,entry[6]});
         if(std::find(result.images.begin(),result.images.end(),image->name)==result.images.end())result.images.push_back(image->name);
-        if(result.albedo.empty())result.albedo=image->name;
+        if(semantic==2&&result.albedo.empty())result.albedo=image->name;
     }
     return result;
 }

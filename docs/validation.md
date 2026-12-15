@@ -32,3 +32,7 @@ Current checkpoint: validation candidate. Consult GitHub Actions for run results
 ## 0.18.1 checkpoint
 
 0.18.0 Windows and Linux builds succeeded (16/16 CTest each); both Linux Vulkan smoke checks passed. Run: https://github.com/roxas458/OpenIWEngine/actions/runs/49364635351 . 0.18.1 adds parser hardening and tests. No retail retest has been received; no retail rendering claim is made. Mobile builds are not part of this checkpoint.
+
+## 0.19.0 checkpoint
+
+Source-only change. Build workflows remain workflow_dispatch-only on main; no new run requested. Added synthetic IWI bitmap and material metadata regression assertions; not executed. Vulkan/Metal runtime changes not verified on hardware. Original retail loading remains unverified.

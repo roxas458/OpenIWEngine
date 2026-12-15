@@ -23,7 +23,8 @@ public:
 struct Bone { std::uint16_t script_name{}; int parent{-1}; std::array<float,4> rotation{}; std::array<float,3> translation{}; };
 struct NativeModel { std::string name; Mesh mesh; std::vector<Bone> bones; };
 struct NativeImage { std::string name; std::uint16_t width{},height{},depth{}; unsigned semantic{},category{}; };
-struct NativeMaterial { std::string name,albedo; std::vector<std::string> images; };
+struct MaterialImageBinding { std::string name; std::uint32_t name_hash{}; std::uint8_t semantic{},sampler_state{}; };
+struct NativeMaterial { std::string name,albedo; std::vector<std::string> images; std::vector<MaterialImageBinding> bindings; std::string technique_set; unsigned unsupported_bindings{}; };
 struct AnimInfo { std::string name; unsigned frames{},bones{}; float fps{}; bool loop{}; };
 struct AnimStreams { AnimInfo info; std::array<Bytes,7> arrays; std::vector<std::uint16_t> bone_ids; };
 std::optional<AnimStreams> read_resolved_animation_streams(const ZoneArena&,std::uint32_t);

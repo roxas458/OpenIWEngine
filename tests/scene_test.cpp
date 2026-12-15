@@ -23,6 +23,17 @@ int main(){
     auto mr=store(a,4,material);
     auto m=read_resolved_material(a,mr);
     if(!m||m->albedo!="stone"||m->images.size()!=1)return 1;
+    Bytes extra_table(36);
+    put(extra_table,0,42);extra_table[6]=3;extra_table[7]=2;put(extra_table,8,im);
+    extra_table[19]=5;put(extra_table,20,im);
+    extra_table[31]=11;put(extra_table,32,0xffffffffu);
+    Bytes technique(148);put(technique,0,name);auto technique_ref=store(a,4,technique);
+    auto extended=material;extended[58]=3;put(extended,64,technique_ref);put(extended,68,store(a,4,extra_table));
+    auto extended_material=read_resolved_material(a,store(a,4,extended));
+    if(!extended_material||extended_material->bindings.size()!=2||extended_material->images.size()!=1||
+       extended_material->albedo!="stone"||extended_material->technique_set!="stone"||
+       extended_material->unsupported_bindings!=1||extended_material->bindings[0].name_hash!=42||
+       extended_material->bindings[1].semantic!=5)return 10;
     auto decoded=read_resolved_image(a,im);if(!decoded||decoded->width!=1)return 2;
     Bytes header(220);header[4]=2;header[5]=1;
     auto ids=store(a,4,Bytes{1,0,2,0}),parents=store(a,4,Bytes{1});

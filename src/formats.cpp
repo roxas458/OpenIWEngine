@@ -110,14 +110,16 @@ void block(std::span<const std::uint8_t> b,unsigned format,Texture& t,unsigned x
     }
 }
 }
-std::optional<Texture> decode_iwi6(std::span<const std::uint8_t> b) {
-    if (auto t=decode_iwi6_bgra(b)) return t;
+std::optional<Texture> decode_iwi6(std::span<const std::uint8_t> b,std::size_t rgba_budget) {
     if(b.size()<28 || !magic(b,"IWi") || b[3]!=6 || (b[5]&28) ||
-       (b[4]!=1 && b[4]!=11 && b[4]!=12 && b[4]!=13)) return std::nullopt;
+       ((b[4]<1||b[4]>5) && b[4]!=11 && b[4]!=12 && b[4]!=13)) return std::nullopt;
     const unsigned w=le16(b,6), h=le16(b,8), depth=le16(b,10), f=b[4];
     if(!w||!h||w>4096||h>4096||depth!=1) return std::nullopt;
+    const auto decoded_size=std::size_t(w)*h*4;
+    if(decoded_size>rgba_budget)return std::nullopt;
+    constexpr unsigned channels[]={0,4,3,2,1,1};
     auto length=[&](unsigned x,unsigned y)->std::size_t {
-        return f==1 ? std::size_t(x)*y*4 : std::size_t((x+3)/4)*((y+3)/4)*(f==11?8:16);
+        return f<=5 ? std::size_t(x)*y*channels[f] : std::size_t((x+3)/4)*((y+3)/4)*(f==11?8:16);
     };
     unsigned levels=1;
     if(!(b[5]&2)) for(unsigned n=std::max(w,h);n>1;n>>=1) ++levels;
@@ -127,10 +129,19 @@ std::optional<Texture> decode_iwi6(std::span<const std::uint8_t> b) {
         if(l<4 && le32(b,12+4*l)!=expected) return std::nullopt;
     }
     if(expected!=b.size()) return std::nullopt;
-    Texture out{static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),Bytes(std::size_t(w)*h*4)};
+    Texture out{static_cast<std::uint16_t>(w),static_cast<std::uint16_t>(h),Bytes(decoded_size)};
     auto offset=expected-length(w,h);
-    if(f==1) for(std::size_t i=0;i<out.rgba.size();i+=4) {
-        out.rgba[i]=b[offset+i+2];out.rgba[i+1]=b[offset+i+1];out.rgba[i+2]=b[offset+i];out.rgba[i+3]=b[offset+i+3];
+    if(f<=5) for(std::size_t i=0;i<out.rgba.size();i+=4) {
+        auto p=offset+(i/4)*channels[f];
+        if(f==1||f==2){
+            out.rgba[i]=b[p+2];out.rgba[i+1]=b[p+1];out.rgba[i+2]=b[p];
+            out.rgba[i+3]=f==1?b[p+3]:255;
+        }else if(f==3||f==4){
+            out.rgba[i]=out.rgba[i+1]=out.rgba[i+2]=b[p];
+            out.rgba[i+3]=f==3?b[p+1]:255;
+        }else{
+            out.rgba[i]=out.rgba[i+1]=out.rgba[i+2]=255;out.rgba[i+3]=b[p];
+        }
     } else for(unsigned y=0;y<h;y+=4) for(unsigned x=0;x<w;x+=4) {
         const auto n=f==11?8u:16u; block(b.subspan(offset,n),f,out,x,y);offset+=n;
     }

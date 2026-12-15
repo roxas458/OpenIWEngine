@@ -64,7 +64,9 @@ bool upload_image(SDL_GPUDevice* gpu,SDL_GPUTexture* dst,const openiw::Texture& 
 }
 }
 bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image,const std::map<std::string,openiw::Texture>& materials,const std::map<unsigned,openiw::Texture>& lightmaps){
+    if(gpu)release();
     gpu=device;if(!gpu||!openiw::validate_mesh(mesh))return false;
+    if(!SDL_GPUTextureSupportsFormat(gpu,SDL_GPU_TEXTUREFORMAT_R8G8B8A8_UNORM,SDL_GPU_TEXTURETYPE_2D,SDL_GPU_TEXTUREUSAGE_SAMPLER))return false;
     bool supported=false;
     for(auto format:{SDL_GPU_TEXTUREFORMAT_D16_UNORM,SDL_GPU_TEXTUREFORMAT_D32_FLOAT}){
         if(SDL_GPUTextureSupportsFormat(gpu,format,SDL_GPU_TEXTURETYPE_2D,SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET)){
@@ -172,13 +174,16 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     SDL_GPUTexture* swap=nullptr;Uint32 w=0,h=0;
     if(!SDL_WaitAndAcquireGPUSwapchainTexture(cmd,window,&swap,&w,&h)){SDL_CancelGPUCommandBuffer(cmd);return false;}
     if(!swap)return SDL_SubmitGPUCommandBuffer(cmd);
+    if(!w||!h){SDL_SubmitGPUCommandBuffer(cmd);return false;}
     if(!depth||width!=w||height!=h){
-        if(depth)SDL_ReleaseGPUTexture(gpu,depth);
-        depth=nullptr;
+        // Keep the existing depth target until replacement allocation succeeds.
         SDL_GPUTextureCreateInfo d{};d.type=SDL_GPU_TEXTURETYPE_2D;d.format=depth_format;
         d.usage=SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;d.width=w;d.height=h;d.layer_count_or_depth=1;
         d.num_levels=1;d.sample_count=SDL_GPU_SAMPLECOUNT_1;
-        depth=SDL_CreateGPUTexture(gpu,&d);width=w;height=h;
+        auto* replacement=SDL_CreateGPUTexture(gpu,&d);
+        if(!replacement){SDL_Log("Depth resize failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;}
+        if(depth)SDL_ReleaseGPUTexture(gpu,depth);
+        depth=replacement;width=w;height=h;
     }
     if(!depth){SDL_Log("Depth allocation failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;}
     SDL_GPUColorTargetInfo color{};color.texture=swap;color.clear_color={.06f,.09f,.13f,1.f};
@@ -231,5 +236,5 @@ void HardwareMesh::release(){
     if(vertices)SDL_ReleaseGPUBuffer(gpu,vertices);
     if(indices)SDL_ReleaseGPUBuffer(gpu,indices);
     if(pipeline)SDL_ReleaseGPUGraphicsPipeline(gpu,pipeline);
-    depth=albedo=ui_white=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;
+    depth=albedo=ui_white=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;width=height=count=0;
 }

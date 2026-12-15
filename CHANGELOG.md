@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.19.0 — Advanced Graphics Asset Compatibility
+
+- Decode IWI6 BGR24, luminance-alpha, luminance and alpha with pre-allocation RGBA budget validation.
+- Read resolved ordinary material texture binding metadata and technique-set names; retain existing albedo preview, skip unknown/water unions.
+- Reduce duplicate lightmap buffers and constrain image decoding to remaining budget.
+- Harden GPU texture support checks, depth replacement and software preview upload failures.
+- Extend synthetic texture and material tests. No CI dispatched for this version.
+
 ## 0.18.1 — Asset Loader Stability & Diagnostics
 
 - Bound cumulative name storage in prefix and dependency tables.
