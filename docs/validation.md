@@ -36,3 +36,7 @@ Current checkpoint: validation candidate. Consult GitHub Actions for run results
 ## 0.19.0 checkpoint
 
 Source-only change. Build workflows remain workflow_dispatch-only on main; no new run requested. Added synthetic IWI bitmap and material metadata regression assertions; not executed. Vulkan/Metal runtime changes not verified on hardware. Original retail loading remains unverified.
+
+## 0.20.0 checkpoint
+
+Source-only change. Added BC5 endpoint/interpolation, edge crop, normal preview and mip selection regression assertions. No new builds or tests executed; hardware and retail compatibility unverified. Main workflows remain manual-only.

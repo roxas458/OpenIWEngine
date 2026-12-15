@@ -26,6 +26,27 @@ int main(){
         if(!texture||texture->rgba!=expected[format-2]||openiw::decode_iwi6(image,3))return 7;
         image.pop_back();if(openiw::decode_iwi6(image))return 8;
     }
+    // BC5 two-channel block, cropped edge, normal reconstruction and bounded mip selection.
+    openiw::Bytes bc(44);bc[0]='I';bc[1]='W';bc[2]='i';bc[3]=6;bc[4]=14;bc[5]=2;
+    bc[6]=3;bc[8]=2;bc[10]=1;bc[12]=44;bc[28]=128;bc[36]=128;
+    auto rg=openiw::decode_iwi6(bc);
+    auto normal=openiw::decode_iwi6_with_options(bc,{24,0,false,true});
+    if(!rg||!normal||rg->rgba.size()!=24||rg->rgba[0]!=128||rg->rgba[1]!=128||rg->rgba[2]!=0||normal->rgba[2]!=255)return 9;
+    if(!openiw::light_normal_preview(*normal)||normal->rgba[0]<200||normal->rgba[0]!=normal->rgba[1])return 10;
+    bc[28]=255;bc[29]=0;bc[30]=2;bc[36]=0;bc[37]=255;bc[38]=7;
+    auto interpolated=openiw::decode_iwi6(bc);
+    if(!interpolated||interpolated->rgba[0]!=218||interpolated->rgba[1]!=255)return 11;
+    bc.pop_back();if(openiw::decode_iwi6(bc))return 12;
+    // IWI luminance 4x4, stored as 1x1 then 2x2 then 4x4.
+    openiw::Bytes mip(49);mip[0]='I';mip[1]='W';mip[2]='i';mip[3]=6;mip[4]=4;
+    mip[6]=4;mip[8]=4;mip[10]=1;mip[12]=49;mip[16]=33;mip[20]=29;
+    mip[28]=17;std::fill(mip.begin()+29,mip.begin()+33,42);std::fill(mip.begin()+33,mip.end(),90);
+    auto full=openiw::decode_iwi6(mip);
+    auto half=openiw::decode_iwi6_with_options(mip,{16,0,true,false});
+    auto smallest=openiw::decode_iwi6_with_options(mip,{4,2,false,false});
+    if(!full||full->width!=4||full->rgba[0]!=90||!half||half->width!=2||half->rgba[0]!=42||!smallest||smallest->rgba[0]!=17)return 13;
+    if(openiw::decode_iwi6(mip,16)||openiw::decode_iwi6_with_options(mip,{64,3,false,false}))return 14;
+    mip[16]=32;if(openiw::decode_iwi6(mip))return 15;
     openiw::Bytes ff{'I','W','f','f','u','1','0','0',5,0,0,0};
     unsigned char plain[]={1,2,3,4};unsigned char compressed[64];mz_ulong len=sizeof(compressed);
     if(mz_compress(compressed,&len,plain,sizeof(plain))!=MZ_OK)return 3;

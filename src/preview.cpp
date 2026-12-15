@@ -12,6 +12,18 @@ Texture checker_texture(){
     }
     return t;
 }
+bool light_normal_preview(Texture& texture){
+    if(!texture.width||!texture.height||texture.rgba.size()!=std::size_t(texture.width)*texture.height*4)return false;
+    constexpr float lx=.36f,ly=.48f,lz=.8f;
+    for(std::size_t i=0;i<texture.rgba.size();i+=4){
+        const float x=texture.rgba[i]/127.5f-1.f,y=texture.rgba[i+1]/127.5f-1.f,z=texture.rgba[i+2]/127.5f-1.f;
+        const float n=std::sqrt(x*x+y*y+z*z);
+        const float diffuse=n>1e-6f?std::clamp((x*lx+y*ly+z*lz)/n,0.f,1.f):0.f;
+        const auto shade=static_cast<std::uint8_t>(std::lround((.25f+.75f*diffuse)*255.f));
+        texture.rgba[i]=texture.rgba[i+1]=texture.rgba[i+2]=shade;
+    }
+    return true;
+}
 void render_preview(Bytes& frame,const Texture& tex,float yaw,float pitch){
     frame.resize(preview_width*preview_height*4);
     const float sy=std::sin(yaw),cy=std::cos(yaw),sp=std::sin(pitch),cp=std::cos(pitch);

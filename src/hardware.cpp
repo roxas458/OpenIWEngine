@@ -98,25 +98,41 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     if(!albedo||!sampler||!upload_image(gpu,albedo,image))return false;
     std::map<std::string,SDL_GPUTexture*> uploaded;
     std::size_t budget=64u*1024u*1024u;
-    for(const auto& [name,source]:materials){
-        if(!source.width||!source.height||source.rgba.size()!=std::size_t(source.width)*source.height*4||source.rgba.size()>budget)continue;
+    // Per-initialization GPU cache: hash only selects candidates, exact bytes confirm equality.
+    struct Cached {const openiw::Texture* source;SDL_GPUTexture* gpu_texture;};
+    std::multimap<std::uint64_t,Cached> cache;
+    auto hash=[](const openiw::Texture& t){
+        std::uint64_t h=14695981039346656037ull;
+        for(auto byte:t.rgba){h^=byte;h*=1099511628211ull;}
+        return h;
+    };
+    cache.emplace(hash(image),Cached{&image,albedo});
+    auto cached_upload=[&](const openiw::Texture& source)->SDL_GPUTexture*{
+        if(!source.width||!source.height||source.rgba.size()!=std::size_t(source.width)*source.height*4)return nullptr;
+        const auto key=hash(source);
+        auto [begin,end]=cache.equal_range(key);
+        for(auto it=begin;it!=end;++it){
+            const auto& t=*it->second.source;
+            if(t.width==source.width&&t.height==source.height&&t.rgba==source.rgba)return it->second.gpu_texture;
+        }
+        if(source.rgba.size()>budget)return nullptr;
         tex.width=source.width;tex.height=source.height;
         auto* texture=SDL_CreateGPUTexture(gpu,&tex);
-        if(!texture)continue;
-        if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);continue;}
-        budget-=source.rgba.size();material_textures.push_back(texture);uploaded.emplace(name,texture);
+        if(!texture)return nullptr;
+        if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);return nullptr;}
+        budget-=source.rgba.size();material_textures.push_back(texture);
+        cache.emplace(key,Cached{&source,texture});return texture;
+    };
+    for(const auto& [name,source]:materials){
+        if(auto* texture=cached_upload(source))uploaded.emplace(name,texture);
     }
     std::map<unsigned,SDL_GPUTexture*> uploaded_light;
     sample.address_mode_u=sample.address_mode_v=sample.address_mode_w=SDL_GPU_SAMPLERADDRESSMODE_CLAMP_TO_EDGE;
     light_sampler=SDL_CreateGPUSampler(gpu,&sample);
     if(!light_sampler)return false;
     for(const auto& [slot,source]:lightmaps){
-        if(slot>=255||!source.width||!source.height||source.rgba.size()!=std::size_t(source.width)*source.height*4||source.rgba.size()>budget)continue;
-        tex.width=source.width;tex.height=source.height;
-        auto* texture=SDL_CreateGPUTexture(gpu,&tex);
-        if(!texture)continue;
-        if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);continue;}
-        budget-=source.rgba.size();material_textures.push_back(texture);uploaded_light.emplace(slot,texture);
+        if(slot>=255)continue;
+        if(auto* texture=cached_upload(source))uploaded_light.emplace(slot,texture);
     }
     openiw::Texture white{1,1,{255,255,255,255}};
     tex.width=tex.height=1;

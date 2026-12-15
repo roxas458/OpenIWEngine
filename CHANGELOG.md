@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.20.0 — Advanced Texture & Rendering Runtime
+
+- Decode unsigned BC5/DXN blocks, including non-multiple-of-four dimensions.
+- Share BC4 interpolation with DXT5 alpha decoding.
+- Validate complete IWI mip layout and select explicit or budget-fitting existing mip levels.
+- Add optional normal-Z reconstruction and diagnostic diffuse normal-map preview.
+- Deduplicate identical GPU texture uploads across material/lightmap slots; retain exact byte verification and single ownership.
+- Extend synthetic texture regression assertions. No build or test run requested.
+
 ## 0.19.0 — Advanced Graphics Asset Compatibility
 
 - Decode IWI6 BGR24, luminance-alpha, luminance and alpha with pre-allocation RGBA budget validation.

@@ -143,13 +143,13 @@ openiw::Texture preview_asset(const fs::path& root){
     }
     return openiw::checker_texture();
 }
-std::optional<openiw::Texture> read_image(const fs::path& path,std::size_t budget=64u*1024u*1024u){
+std::optional<openiw::Texture> read_image(const fs::path& path,std::size_t budget=64u*1024u*1024u,bool fit=false){
     std::error_code ec;
     auto size=fs::file_size(path,ec);
     if(ec||size>64u*1024u*1024u)return std::nullopt;
     std::ifstream in(path,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
     if(!in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return std::nullopt;
-    return openiw::decode_iwi6(bytes,budget);
+    return openiw::decode_iwi6_with_options(bytes,{budget,0,fit,false});
 }
 std::map<std::string,openiw::Texture> material_images(const fs::path& root,const openiw::Mesh& mesh,std::size_t budget=64u*1024u*1024u){
     std::map<std::string,openiw::Texture> result;
@@ -175,9 +175,9 @@ std::map<std::string,openiw::Texture> material_images(const fs::path& root,const
         for(const auto& item:catalog.entries){
             if(item.kind!=openiw::AssetKind::image)continue;
             auto leaf=openiw::virtual_path("images/"+fs::path(item.path).filename().string());
-            if(leaf==key){image=read_image(root/item.path,budget);if(image)break;}
+            if(leaf==key){image=read_image(root/item.path,budget,true);if(image)break;}
         }
-        if(!image)if(auto data=vfs.read(*key))image=openiw::decode_iwi6(*data,budget);
+        if(!image)if(auto data=vfs.read(*key))image=openiw::decode_iwi6_with_options(*data,{budget,0,true,false});
         if(image&&image->rgba.size()<=budget){
             budget-=image->rgba.size();SDL_Log("Material resolved: %s",key->c_str());
             result.emplace(name,std::move(*image));
@@ -228,7 +228,7 @@ struct GpuImage {
 };
 }
 int main(int argc,char** argv){
-    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool touch_ui=false;bool explore=false;bool walk=false;bool demo=false;bool orbit_only=false;bool spatial_audio=false;bool choose_scene=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world,wav,log_path;
+    bool smoke=false;bool gpu_smoke=false;bool texture_only=false;bool normal_preview=false;bool touch_ui=false;bool explore=false;bool walk=false;bool demo=false;bool orbit_only=false;bool spatial_audio=false;bool choose_scene=false;const char* backend="vulkan";fs::path data,model,explicit_texture,zone,native_vertices,native_indices,zone_model,scene_file,explicit_lightmap,zone_world,wav,log_path;
     openiw::NativeGeometryKind native_kind=openiw::NativeGeometryKind::xsurface;
 #if defined(SDL_PLATFORM_ANDROID)
     backend="vulkan";touch_ui=true;choose_scene=argc==1;
@@ -263,10 +263,12 @@ int main(int argc,char** argv){
         else if(a=="--navigation-demo"){demo=true;walk=true;explore=true;}
         else if(a=="--wav"&&i+1<argc)wav=argv[++i];
         else if(a=="--touch-ui")touch_ui=true;
+        else if(a=="--normal-preview"){normal_preview=true;texture_only=true;}
         else if(a=="--texture-preview")texture_only=true;else return 2;
     }
     if(orbit_only&&explore)return 2;
     if(gpu_smoke&&smoke)return 2;
+    if(normal_preview&&explicit_texture.empty())return 2;
     LogFile log;if(!log_path.empty()&&!log.open(log_path)){SDL_Log("Cannot create new .log file");return 2;}
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
     SDL_SetEventFilter(lifecycle,nullptr);
@@ -277,7 +279,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.19.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.20.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -350,9 +352,10 @@ int main(int argc,char** argv){
         std::optional<openiw::Texture> loaded;
         if(!ec&&size<=64u*1024u*1024u){
             std::ifstream in(explicit_texture,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
-            if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))loaded=openiw::decode_iwi6(bytes);
+            if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))loaded=openiw::decode_iwi6_with_options(bytes,{64u*1024u*1024u,0,false,normal_preview});
         }
         if(!loaded){SDL_Log("Cannot decode selected IWI");SDL_Quit();return 1;}
+        if(normal_preview&&!openiw::light_normal_preview(*loaded)){SDL_Quit();return 1;}
         asset=std::move(*loaded);
     }else if(imported&&!texture_only){
         materials=material_images(root,mesh);
@@ -430,7 +433,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.19.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.20.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
