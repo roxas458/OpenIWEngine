@@ -45,3 +45,7 @@ Source-only change. Added BC5 endpoint/interpolation, edge crop, normal preview 
 
 Source-only change. Four-sampler GLSL/MSL bindings and neutral fallback reviewed; added generated-map, budget and reference-lighting assertions. No shaders compiled, no tests run, no Android/iOS device validation. Original game material compatibility remains unverified.
 A generated material-test Vulkan smoke step is configured for a future manual Native build run; it has not been dispatched.
+
+## 0.22.0 checkpoint
+
+Source-only change. Profile, extent, pacing and parsing assertions added. Manual Native build includes a scaled material preview smoke step. No builds dispatched, tests executed or device benchmarks collected. Mobile performance, energy savings and lifecycle behavior require real-device validation.

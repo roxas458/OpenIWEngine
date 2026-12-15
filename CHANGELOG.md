@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.22.0 — Mobile Rendering & Resource Optimization
+
+- Add shared quality profiles, mobile startup quality chooser and explicit FPS/render-scale overrides.
+- Scale offscreen color/depth targets on SDL GPU Vulkan/Metal, blit to swapchain, fall back on unsupported target formats.
+- Limit auxiliary textures by platform and quality; use elapsed-time frame pacing and release transient render targets on foreground resume.
+- Reset touch state and frame delta across lifecycle transitions; count actual submitted mesh frames in smoke mode.
+- Add quality/extent/pacing assertions and configure a future manual scaled-material smoke test. No build or test run.
+
 ## 0.21.0 — Advanced Material & Shader Runtime
 
 - Add shared four-sampler diagnostic shader paths for Vulkan/SPIR-V and Metal/MSL, neutral fallback maps and a generated material test scene.

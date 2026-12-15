@@ -197,7 +197,7 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     attrs[1].location=1;attrs[1].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT3;attrs[1].offset=offsetof(openiw::Vertex,r);
     attrs[2].location=2;attrs[2].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;attrs[2].offset=offsetof(openiw::Vertex,u);
     attrs[3].location=3;attrs[3].format=SDL_GPU_VERTEXELEMENTFORMAT_FLOAT2;attrs[3].offset=offsetof(openiw::Vertex,light_u);
-    SDL_GPUColorTargetDescription color{};color.format=SDL_GetGPUSwapchainTextureFormat(gpu,window);
+    SDL_GPUColorTargetDescription color{};color_format=SDL_GetGPUSwapchainTextureFormat(gpu,window);color.format=color_format;
     SDL_GPUGraphicsPipelineCreateInfo p{};p.vertex_shader=vs;p.fragment_shader=fs;
     p.vertex_input_state={&desc,1,attrs,4};p.primitive_type=SDL_GPU_PRIMITIVETYPE_TRIANGLELIST;
     p.rasterizer_state.cull_mode=SDL_GPU_CULLMODE_NONE;p.multisample_state.sample_count=SDL_GPU_SAMPLECOUNT_1;
@@ -209,24 +209,39 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     SDL_ReleaseGPUShader(gpu,vs);SDL_ReleaseGPUShader(gpu,fs);return pipeline!=nullptr;
 }
 bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,bool touch_ui,float stick_x,float stick_y,const openiw::ExploreCamera* camera){
+    presented=false;
     auto* cmd=SDL_AcquireGPUCommandBuffer(gpu);if(!cmd)return false;
     SDL_GPUTexture* swap=nullptr;Uint32 w=0,h=0;
     if(!SDL_WaitAndAcquireGPUSwapchainTexture(cmd,window,&swap,&w,&h)){SDL_CancelGPUCommandBuffer(cmd);return false;}
     if(!swap)return SDL_SubmitGPUCommandBuffer(cmd);
     if(!w||!h){SDL_SubmitGPUCommandBuffer(cmd);return false;}
-    if(!depth||width!=w||height!=h){
-        // Keep the existing depth target until replacement allocation succeeds.
+    unsigned rw=openiw::scaled_extent(w,scale_percent),rh=openiw::scaled_extent(h,scale_percent);
+    bool scaled=rw!=w||rh!=h;
+    constexpr auto color_usage=SDL_GPU_TEXTUREUSAGE_COLOR_TARGET|SDL_GPU_TEXTUREUSAGE_SAMPLER;
+    if(scaled&&!SDL_GPUTextureSupportsFormat(gpu,color_format,SDL_GPU_TEXTURETYPE_2D,color_usage)){
+        SDL_Log("Scaled color target unsupported; using native resolution");
+        scale_percent=100;rw=w;rh=h;scaled=false;
+    }
+    if(!depth||width!=rw||height!=rh||bool(scaled_color)!=scaled){
         SDL_GPUTextureCreateInfo d{};d.type=SDL_GPU_TEXTURETYPE_2D;d.format=depth_format;
-        d.usage=SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;d.width=w;d.height=h;d.layer_count_or_depth=1;
+        d.usage=SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;d.width=rw;d.height=rh;d.layer_count_or_depth=1;
         d.num_levels=1;d.sample_count=SDL_GPU_SAMPLECOUNT_1;
         auto* replacement=SDL_CreateGPUTexture(gpu,&d);
-        if(!replacement){SDL_Log("Depth resize failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;}
-        if(depth)SDL_ReleaseGPUTexture(gpu,depth);
-        depth=replacement;width=w;height=h;
+        SDL_GPUTexture* target=nullptr;
+        if(scaled&&replacement){
+            d.format=color_format;d.usage=color_usage;
+            target=SDL_CreateGPUTexture(gpu,&d);
+        }
+        if(!replacement||(scaled&&!target)){
+            if(replacement)SDL_ReleaseGPUTexture(gpu,replacement);
+            if(target)SDL_ReleaseGPUTexture(gpu,target);
+            SDL_Log("Render target allocation failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;
+        }
+        reset_targets();depth=replacement;scaled_color=target;width=rw;height=rh;
+        SDL_Log("Render targets: %ux%u (window %ux%u)",rw,rh,w,h);
     }
-    if(!depth){SDL_Log("Depth allocation failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;}
-    SDL_GPUColorTargetInfo color{};color.texture=swap;color.clear_color={.06f,.09f,.13f,1.f};
-    color.load_op=SDL_GPU_LOADOP_CLEAR;color.store_op=SDL_GPU_STOREOP_STORE;
+    SDL_GPUColorTargetInfo color{};color.texture=scaled?scaled_color:swap;color.clear_color={.06f,.09f,.13f,1.f};
+    color.load_op=SDL_GPU_LOADOP_CLEAR;color.store_op=SDL_GPU_STOREOP_STORE;color.cycle=scaled;
     SDL_GPUDepthStencilTargetInfo d{};d.texture=depth;d.clear_depth=1.f;d.cycle=true;
     d.load_op=SDL_GPU_LOADOP_CLEAR;d.store_op=SDL_GPU_STOREOP_DONT_CARE;
     d.stencil_load_op=SDL_GPU_LOADOP_DONT_CARE;d.stencil_store_op=SDL_GPU_STOREOP_DONT_CARE;
@@ -244,7 +259,8 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     }
     SDL_EndGPURenderPass(pass);
     if(touch_ui){
-        color.load_op=SDL_GPU_LOADOP_LOAD;
+        color.load_op=SDL_GPU_LOADOP_LOAD;color.cycle=false;d.cycle=false;
+        // Clear depth for the overlay; preserve scene color.
         auto* ui_pass=SDL_BeginGPURenderPass(cmd,&color,1,&d);
         if(!ui_pass){SDL_SubmitGPUCommandBuffer(cmd);return false;}
         SDL_BindGPUGraphicsPipeline(ui_pass,pipeline);
@@ -260,11 +276,22 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
         SDL_DrawGPUPrimitives(ui_pass,96,1,192,0);
         SDL_EndGPURenderPass(ui_pass);
     }
-    return SDL_SubmitGPUCommandBuffer(cmd);
+    if(scaled){
+        SDL_GPUBlitInfo blit{};blit.source.texture=scaled_color;blit.source.w=rw;blit.source.h=rh;
+        blit.destination.texture=swap;blit.destination.w=w;blit.destination.h=h;
+        blit.load_op=SDL_GPU_LOADOP_DONT_CARE;blit.filter=SDL_GPU_FILTER_LINEAR;
+        SDL_BlitGPUTexture(cmd,&blit);
+    }
+    presented=SDL_SubmitGPUCommandBuffer(cmd);return presented;
+}
+void HardwareMesh::reset_targets(){
+    if(gpu&&depth)SDL_ReleaseGPUTexture(gpu,depth);
+    if(gpu&&scaled_color)SDL_ReleaseGPUTexture(gpu,scaled_color);
+    depth=scaled_color=nullptr;width=height=0;
 }
 void HardwareMesh::release(){
     if(!gpu)return;
-    if(depth)SDL_ReleaseGPUTexture(gpu,depth);
+    reset_targets();
     for(auto* tex:material_textures)SDL_ReleaseGPUTexture(gpu,tex);
     material_textures.clear();batches.clear();
     if(albedo)SDL_ReleaseGPUTexture(gpu,albedo);
@@ -276,5 +303,5 @@ void HardwareMesh::release(){
     if(vertices)SDL_ReleaseGPUBuffer(gpu,vertices);
     if(indices)SDL_ReleaseGPUBuffer(gpu,indices);
     if(pipeline)SDL_ReleaseGPUGraphicsPipeline(gpu,pipeline);
-    depth=albedo=ui_white=neutral_map=normal_map=reflection_map=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;width=height=count=0;
+    depth=albedo=ui_white=neutral_map=normal_map=reflection_map=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;width=height=count=0;presented=false;
 }

@@ -1,4 +1,4 @@
-# Mobile foundation 0.21.0
+# Mobile foundation 0.22.0
 
 This is a native asset-preview application, not a game. The default GPU path renders indexed mesh geometry with depth testing via Vulkan/Metal. CPU texture preview is a fallback. Touch drag and a logical left joystick rotate the camera. Hardware behavior and original game resources remain unverified.
 
@@ -53,3 +53,7 @@ At ordinary mobile startup the native SDL message dialog offers recent imported 
 ## 0.21.0 material test
 
 Android arm64 (API 26+, Vulkan) and iOS arm64 (iOS 15+, Metal) share the C++ resource path. The native startup selector now offers Material test, which generates its textures locally without game files. Four-sampler shader paths use fixed tangent-space diagnostic lighting and an approximate 2D reflection contribution; they are not original material shaders. The auxiliary texture budget is 32 MiB on mobile (64 MiB desktop), excluding base texture, depth buffer, geometry, staging and other overhead. Touch overlay uses neutral maps. Android versionCode 22 and iOS bundle version 22. Neither platform was compiled or device-tested for 0.21.0. Manual-only workflows are retained.
+
+## 0.22.0 quality profiles
+
+Startup quality chooser: Low (50%, 30 FPS, 16 MiB auxiliary textures), Medium (75%, 30 FPS, 24 MiB, default), High (100%, 60 FPS, 32 MiB). Shared Vulkan/Metal color and depth target scaling, GPU blit, elapsed-time pacing, foreground target recreation and touch/timing reset. UI is scaled with scene. Actual refresh rate and device memory/power depend on the platform. This does not rebuild a lost GPU device. Android versionCode 23 and iOS bundle version 23. No compilation or hardware test performed.

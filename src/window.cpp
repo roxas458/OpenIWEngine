@@ -18,15 +18,17 @@
 #include <sstream>
 #include <mutex>
 #include <cstdlib>
+#include <charconv>
 #include "openiw/zone.hpp"
 #include "openiw/iw3_runtime.hpp"
 #include "openiw/audio.hpp"
 
 namespace {
 std::atomic_bool suspended{false};
+std::atomic_uint resume_generation{0};
 bool lifecycle(void*,SDL_Event* e){
     if(e->type==SDL_EVENT_WILL_ENTER_BACKGROUND||e->type==SDL_EVENT_DID_ENTER_BACKGROUND)suspended=true;
-    if(e->type==SDL_EVENT_DID_ENTER_FOREGROUND)suspended=false;
+    if(e->type==SDL_EVENT_DID_ENTER_FOREGROUND){++resume_generation;suspended=false;}
     return true;
 }
 namespace fs=std::filesystem;
@@ -103,6 +105,15 @@ int select_scene(const std::vector<SceneChoice>& choices){
     int choice=close_id;
     if(!SDL_ShowMessageBox(&dialog,&choice)){SDL_Log("Scene selector unavailable: %s",SDL_GetError());return -4;}
     return choice;
+}
+openiw::PreviewQuality select_quality(openiw::PreviewQuality fallback){
+    const SDL_MessageBoxButtonData buttons[]={{0,0,"Low (50%, 30 FPS)"},{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,1,"Medium (75%, 30 FPS)"},{0,2,"High (100%, 60 FPS)"}};
+    SDL_MessageBoxData dialog{};dialog.flags=SDL_MESSAGEBOX_INFORMATION;
+    dialog.title="OpenIWEngine — Graphics";dialog.message="Select preview quality";
+    dialog.numbuttons=3;dialog.buttons=buttons;
+    int selected=-1;
+    if(!SDL_ShowMessageBox(&dialog,&selected)||selected<0||selected>2)return fallback;
+    return static_cast<openiw::PreviewQuality>(selected);
 }
 fs::path local_data(){
 #if defined(SDL_PLATFORM_IOS)
@@ -236,7 +247,12 @@ int main(int argc,char** argv){
 #else
         false;
 #endif
-    const auto texture_budget=openiw::preview_texture_budget(mobile);
+    auto quality=mobile?openiw::PreviewQuality::medium:openiw::PreviewQuality::high;
+    bool explicit_quality=false;unsigned fps_override=0,scale_override=0;
+    auto parse_number=[](std::string_view s,unsigned& value){
+        const auto result=std::from_chars(s.data(),s.data()+s.size(),value);
+        return result.ec==std::errc{}&&result.ptr==s.data()+s.size();
+    };
     openiw::NativeGeometryKind native_kind=openiw::NativeGeometryKind::xsurface;
 #if defined(SDL_PLATFORM_ANDROID)
     backend="vulkan";touch_ui=true;choose_scene=argc==1;
@@ -251,6 +267,11 @@ int main(int argc,char** argv){
         if(a=="--smoke"){smoke=true;backend=nullptr;}
         else if(a=="--gpu-smoke"){gpu_smoke=true;}
         else if(a=="--vulkan")backend="vulkan";else if(a=="--metal")backend="metal";
+        else if(a=="--quality"&&i+1<argc){
+            auto q=openiw::parse_preview_quality(argv[++i]);if(!q)return 2;quality=*q;explicit_quality=true;
+        }
+        else if(a=="--fps"&&i+1<argc){if(!parse_number(argv[++i],fps_override)||fps_override<15||fps_override>120)return 2;}
+        else if(a=="--render-scale"&&i+1<argc){if(!parse_number(argv[++i],scale_override)||scale_override<50||scale_override>100)return 2;}
         else if(a=="--data"&&i+1<argc)data=argv[++i];
         else if(a=="--model"&&i+1<argc)model=argv[++i];
         else if(a=="--zone"&&i+1<argc)zone=argv[++i];
@@ -285,6 +306,12 @@ int main(int argc,char** argv){
     LogFile log;if(!log_path.empty()&&!log.open(log_path)){SDL_Log("Cannot create new .log file");return 2;}
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
     SDL_SetEventFilter(lifecycle,nullptr);
+    if(mobile&&choose_scene&&!explicit_quality&&!smoke&&!gpu_smoke)quality=select_quality(quality);
+    auto settings=openiw::preview_settings(quality,mobile);
+    if(fps_override)settings.fps=fps_override;
+    if(scale_override)settings.scale_percent=scale_override;
+    const auto texture_budget=settings.texture_budget;
+    SDL_Log("Quality: %u%%, FPS cap %u, auxiliary texture budget %zu",settings.scale_percent,settings.fps,texture_budget);
     const auto root=!data.empty()?data:(smoke||gpu_smoke)?fs::path{}:local_data();
     if(!zone.empty()){
         auto metadata=openiw::inspect_zone_file(zone);
@@ -292,7 +319,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.21.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.22.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&!material_demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -383,7 +410,7 @@ int main(int argc,char** argv){
         std::optional<openiw::Texture> loaded;
         if(!ec&&size<=64u*1024u*1024u){
             std::ifstream in(explicit_texture,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
-            if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))loaded=openiw::decode_iwi6_with_options(bytes,{64u*1024u*1024u,0,false,normal_preview});
+            if(in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))loaded=openiw::decode_iwi6_with_options(bytes,{texture_budget,0,true,normal_preview});
         }
         if(!loaded){SDL_Log("Cannot decode selected IWI");SDL_Quit();return 1;}
         if(normal_preview&&!openiw::light_normal_preview(*loaded)){SDL_Quit();return 1;}
@@ -409,7 +436,7 @@ int main(int argc,char** argv){
     std::size_t light_budget=remaining_budget;
     for(const auto& [key,value]:materials){(void)key;light_budget-=std::min(light_budget,value.rgba.size());}
     if(!explicit_lightmap.empty()){
-        auto lm=read_image(explicit_lightmap,light_budget);
+        auto lm=read_image(explicit_lightmap,light_budget,true);
         if(!lm||lm->rgba.size()>light_budget){SDL_Log("Invalid or oversized lightmap");SDL_Quit();return 1;}
         if(mesh.ranges.empty())mesh.ranges.push_back({0,static_cast<std::uint32_t>(mesh.indices.size()),{},0});
         for(auto& range:mesh.ranges)range.lightmap=0;
@@ -464,7 +491,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.21.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.22.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -474,6 +501,7 @@ int main(int argc,char** argv){
         if(gpu){
             SDL_Log("GPU backend: %s",SDL_GetGPUDeviceDriver(gpu));
             bool claimed=SDL_ClaimWindowForGPUDevice(gpu,window);
+            hardware.scale_percent=settings.scale_percent;
             if(claimed&&!texture_only)hardware_active=hardware.init(gpu,window,mesh,asset,materials,lightmaps,surface_maps.normal.rgba.empty()?nullptr:&surface_maps.normal,surface_maps.reflection.rgba.empty()?nullptr:&surface_maps.reflection,texture_budget);
             if(!hardware_active)hardware.release();
             if(!claimed||(!hardware_active&&!gpu_image.init(gpu))){gpu_image.release();if(claimed)SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);gpu=nullptr;}
@@ -495,12 +523,16 @@ int main(int argc,char** argv){
     openiw::OrbitInput stick;SDL_FingerID finger=0;
     PreviewAudio audio;if(!wav.empty()&&!audio.play(wav))SDL_Log("Audio preview unavailable: %s",SDL_GetError());
     bool audio_paused=false;
-    unsigned test_frames=0;Uint64 previous_tick=SDL_GetTicks();
+    auto seen_resume=resume_generation.load();
+    unsigned test_frames=0;Uint64 previous_tick=SDL_GetTicks();const Uint64 smoke_start=previous_tick;
     bool running=gpu||texture; if(!running)status=1;
     while(running){
+        const Uint64 frame_begin=SDL_GetTicksNS();
         SDL_Event e;
         while(SDL_PollEvent(&e)){
             if(e.type==SDL_EVENT_QUIT||e.type==SDL_EVENT_TERMINATING)running=false;
+            if(suspended.load())continue;
+            if(e.type==SDL_EVENT_WINDOW_FOCUS_LOST)stick.reset();
             if(e.type==SDL_EVENT_FINGER_DOWN&&e.tfinger.x<.4f&&e.tfinger.y>.5f&&!stick.active){finger=e.tfinger.fingerID;stick.set((e.tfinger.x-.2f)*5.f,(e.tfinger.y-.75f)*5.f);}
             if(e.type==SDL_EVENT_FINGER_MOTION){
                 if(stick.active&&e.tfinger.fingerID==finger)stick.set((e.tfinger.x-.2f)*5.f,(e.tfinger.y-.75f)*5.f);
@@ -512,9 +544,15 @@ int main(int argc,char** argv){
             if(e.type==SDL_EVENT_KEY_DOWN){if(e.key.key==SDLK_M)audio.volume(0.f);if(e.key.key==SDLK_N)audio.volume(1.f);if(e.key.key==SDLK_LEFT)yaw-=.15f;if(e.key.key==SDLK_RIGHT)yaw+=.15f;}
         }
         if(!running)break;
+        if(gpu_smoke&&SDL_GetTicks()-smoke_start>10000){SDL_Log("GPU smoke timed out");status=1;break;}
         if(suspended.load()){stick.reset();if(!audio_paused){audio.pause(true);audio_paused=true;}previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}
+        const auto resumed=resume_generation.load();
+        if(resumed!=seen_resume){
+            seen_resume=resumed;stick.reset();finger=0;previous_tick=SDL_GetTicks();
+            if(hardware_active)hardware.reset_targets();
+        }
         if(audio_paused){audio.pause(false);audio_paused=false;}
-        const Uint64 now=SDL_GetTicks();const float dt=float(now-previous_tick)*.001f;previous_tick=now;
+        const Uint64 now=SDL_GetTicks();const float dt=std::min(.1f,float(now-previous_tick)*.001f);previous_tick=now;
         if(explore){
             camera.yaw=-yaw;camera.pitch=-pitch;
             const bool* keys=SDL_GetKeyboardState(nullptr);
@@ -522,7 +560,7 @@ int main(int argc,char** argv){
             float forward=(std::abs(stick.y)>.12f?-stick.y:0.f)+float(keys[SDL_SCANCODE_W])-float(keys[SDL_SCANCODE_S]);
             if(walk){walker.camera.yaw=camera.yaw;walker.camera.pitch=camera.pitch;walker.update(collision,side,forward,dt);camera=walker.camera;}
             else {auto delta=camera.displacement(side,forward,float(keys[SDL_SCANCODE_E])-float(keys[SDL_SCANCODE_Q]),dt);camera.position=collision.move(camera.position,delta);}
-        }else {yaw+=stick.x*.035f;pitch=std::clamp(pitch+stick.y*.035f,-1.3f,1.3f);}
+        }else {yaw+=stick.x*2.1f*dt;pitch=std::clamp(pitch+stick.y*2.1f*dt,-1.3f,1.3f);}
         if(spatial_audio&&explore)audio.listener(camera.position);
         yaw=std::remainder(yaw,6.2831853f);
         if(!hardware_active)openiw::render_preview(frame,asset,yaw,pitch);
@@ -530,8 +568,10 @@ int main(int argc,char** argv){
             SDL_UpdateTexture(texture,nullptr,frame.data(),openiw::preview_width*4)&&
             SDL_RenderClear(renderer)&&SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
         if(!ok){SDL_Log("Frame failed: %s",SDL_GetError());status=1;break;}
-        if(smoke||(gpu_smoke&&++test_frames>=3))break;
-        SDL_Delay(16);
+        if(smoke)break;
+        if(gpu_smoke&&(!hardware_active||hardware.presented)&&++test_frames>=3)break;
+        if(!gpu_smoke){const auto delay=openiw::frame_delay_ns(SDL_GetTicksNS()-frame_begin,settings.fps);if(delay)SDL_DelayNS(delay);}
+        else if(hardware_active&&!hardware.presented)SDL_Delay(10);
     }
     if(texture)SDL_DestroyTexture(texture);if(renderer)SDL_DestroyRenderer(renderer);
     if(gpu){SDL_WaitForGPUIdle(gpu);hardware.release();gpu_image.release();SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);}

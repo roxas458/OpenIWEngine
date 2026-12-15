@@ -11,6 +11,10 @@ struct HardwareMesh {
     SDL_GPUBuffer* indices{};
     SDL_GPUGraphicsPipeline* pipeline{};
     SDL_GPUTexture* depth{};
+    SDL_GPUTexture* scaled_color{};
+    SDL_GPUTextureFormat color_format{};
+    unsigned scale_percent=100;
+    bool presented=false;
     SDL_GPUTextureFormat depth_format{SDL_GPU_TEXTUREFORMAT_D16_UNORM};
     SDL_GPUTexture* albedo{};
     SDL_GPUTexture* ui_white{};
@@ -27,5 +31,6 @@ struct HardwareMesh {
     SDL_GPUIndexElementSize index_size{SDL_GPU_INDEXELEMENTSIZE_32BIT};
     bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&, const openiw::Texture&,const std::map<std::string,openiw::Texture>&,const std::map<unsigned,openiw::Texture>& lightmaps={},const openiw::Texture* normal=nullptr,const openiw::Texture* reflection=nullptr,std::size_t budget=openiw::preview_texture_budget(false));
     bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f,const openiw::ExploreCamera* camera=nullptr);
+    void reset_targets();
     void release();
 };

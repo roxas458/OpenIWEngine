@@ -55,6 +55,17 @@ int main(){
     if(openiw::preview_normal_factor({0,0,0,0})!=1.f||
        std::abs(openiw::preview_normal_factor({.5f,.5f,1.f,1.f})-1.f)>1e-5f||
        openiw::preview_normal_factor({.5f,.5f,0.f,1.f})>=1.f)return 18;
+    using openiw::PreviewQuality;
+    constexpr auto low=openiw::preview_settings(PreviewQuality::low,true);
+    constexpr auto medium=openiw::preview_settings(PreviewQuality::medium,true);
+    constexpr auto high=openiw::preview_settings(PreviewQuality::high,false);
+    static_assert(low.scale_percent==50&&low.fps==30&&low.texture_budget==16u*1024u*1024u);
+    static_assert(medium.scale_percent==75&&medium.texture_budget==24u*1024u*1024u);
+    static_assert(high.scale_percent==100&&high.fps==60&&high.texture_budget==64u*1024u*1024u);
+    static_assert(openiw::scaled_extent(1920,75)==1440&&openiw::scaled_extent(1080,50)==540);
+    static_assert(openiw::scaled_extent(1,50)==1&&openiw::scaled_extent(0,75)==0);
+    static_assert(openiw::frame_delay_ns(10000000,30)==23333333&&openiw::frame_delay_ns(40000000,30)==0);
+    if(openiw::parse_preview_quality("invalid")||openiw::parse_preview_quality("medium")!=PreviewQuality::medium)return 19;
     openiw::Bytes ff{'I','W','f','f','u','1','0','0',5,0,0,0};
     unsigned char plain[]={1,2,3,4};unsigned char compressed[64];mz_ulong len=sizeof(compressed);
     if(mz_compress(compressed,&len,plain,sizeof(plain))!=MZ_OK)return 3;
