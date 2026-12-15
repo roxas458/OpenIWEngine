@@ -372,7 +372,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.24.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.25.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&!material_demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -529,12 +529,11 @@ int main(int argc,char** argv){
     SDL_Log("Preview mesh: %zu vertices, %zu indices, %zu materials, %zu lightmaps",mesh.vertices.size(),mesh.indices.size(),materials.size(),lightmaps.size());
     if(!openiw::validate_mesh(mesh)){SDL_Log("Invalid preview mesh");SDL_Quit();return 1;}
     if(stream_enabled){
-        std::set<std::string> unique;
-        auto add=[&](const std::string& name){
-            if(!name.empty()&&!materials.contains(name)&&unique.size()<128&&unique.insert(name).second)stream_names.push_back(name);
-        };
-        for(const auto& range:mesh.ranges)if(range.count)add(range.material);
-        if(mesh.ranges.empty())add(mesh.texture_name);
+        std::vector<openiw::TexturePriority> requests;
+        for(const auto& range:mesh.ranges)
+            if(range.count&&!materials.contains(range.material))requests.push_back({range.material,range.count});
+        if(mesh.ranges.empty()&&!materials.contains(mesh.texture_name))requests.push_back({mesh.texture_name,mesh.indices.size()});
+        stream_names=openiw::prioritized_textures(requests);
     }
     embedded.clear();
     bool auto_walk=false;
@@ -562,7 +561,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.24.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.25.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -595,7 +594,7 @@ int main(int argc,char** argv){
                 [root,lookup=std::optional<TextureLookup>{}](const std::string& name,std::size_t budget) mutable {
                     if(!lookup)lookup.emplace(root);
                     return lookup->read(name,budget);
-                });
+                },true);
         }catch(...){SDL_Log("Texture streaming unavailable; using fallback material");}
     }
     materials.clear();lightmaps.clear();surface_maps={};
@@ -643,7 +642,7 @@ int main(int argc,char** argv){
         if(stream){
             stream->pause(false);
             if(auto item=stream->take()){
-                if(hardware.stream_texture(item->name,item->texture))SDL_Log("Streamed texture: %s (%zu bytes)",item->name.c_str(),item->texture.rgba.size());
+                if(hardware.stream_texture(item->name,item->texture))SDL_Log("Resident texture: %s (%ux%u, %zu bytes)",item->name.c_str(),unsigned(item->texture.width),unsigned(item->texture.height),item->texture.rgba.size());
             }
         }
         if(audio_paused){audio.pause(false);audio_paused=false;}
@@ -673,10 +672,14 @@ int main(int argc,char** argv){
         }
         if(!gpu_smoke&&!smoke&&(!hardware_active||hardware.presented)){
             if(previous_present&&metrics.add(completed-previous_present,completed-frame_begin)){
+                if(hardware_active)hardware.evict_unused_streamed();
                 if(show_stats||mobile){
                     const unsigned scale=hardware_active?hardware.target_scale:100;
                     SDL_Log("Preview %.1f FPS | %.2f ms frame | %.2f ms CPU/wait | scale %u%%",metrics.fps(),metrics.frame_ms(),metrics.work_ms(),scale);
-                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.24.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
+                    if(hardware_active){
+                        SDL_Log("Texture residency: %zu streamed, %zu resident bytes, %zu pinned bytes, %zu peak streamed bytes, %zu upgrades, %zu evictions, %zu free stream budget",hardware.streamed_textures.size(),hardware.streamed_bytes,hardware.pinned_texture_bytes,hardware.peak_streamed_bytes,hardware.texture_upgrades,hardware.texture_evictions,hardware.stream_budget);
+                    }
+                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.25.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
                 }
                 metrics.clear();
             }

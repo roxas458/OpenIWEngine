@@ -57,3 +57,7 @@ Source-only change. Added synthetic preferences, adaptive resolution bounds/hyst
 ## 0.24.0 checkpoint
 
 Source-only change. Added deterministic CPU queue tests for cumulative limits, duplicate names, malformed output, cancellation. Synchronous smoke runs remain unchanged. Asynchronous uploads, background resume and low-memory cleanup require device validation. No CI dispatched or tests executed.
+
+## 0.25.0 checkpoint
+
+Source-only change. Added deterministic priority and progressive decoding tests. Existing manual build workflows remain workflow_dispatch-only. No tests, builds, driver memory measurements or performance benchmarks performed. Runtime mip replacements and low-memory cleanup need hardware validation.

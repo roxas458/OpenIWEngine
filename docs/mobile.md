@@ -1,4 +1,4 @@
-# Mobile foundation 0.24.0
+# Mobile foundation 0.25.0
 
 This is a native asset-preview application, not a game. The default GPU path renders indexed mesh geometry with depth testing via Vulkan/Metal. CPU texture preview is a fallback. Touch drag and a logical left joystick rotate the camera. Hardware behavior and original game resources remain unverified.
 
@@ -65,3 +65,7 @@ Quality and adaptive/fixed mode are saved locally using SDL's app preferences di
 ## 0.24.0 streaming
 
 Android and iOS share one CPU decoding worker and main-thread GPU upload. At most one ready decoded result (4 MiB maximum), up to 128 names and remaining auxiliary budget. Embedded and explicit resources still load synchronously. Pause new jobs in background, stop optional loading on low memory and restore fallback materials. The current read may complete before pause/stop. No full Vulkan/Metal device recreation or view-dependent eviction; no measured startup or memory results. Android versionCode 25, iOS bundle version 25. Manual-only builds.
+
+## 0.25.0 residency
+
+Shared Vulkan/Metal preview path uses prioritized coarse-to-fine texture loading within existing quality budgets. GPU swaps/releases occur on the main thread. Texture statistics report logical RGBA allocation sizes only, excluding driver overhead, geometry, staging and deferred destruction. Static scene textures stay pinned while referenced by batches; replaced or unreferenced streamed images are released. No view-dependent eviction or device profiling. Android versionCode 26 and iOS bundle version 26. No compilation or device testing.

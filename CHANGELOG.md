@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.25.0 — Advanced Texture Residency & Resource Cache
+
+- Rank static preview texture requests by index coverage and deterministic name order.
+- Two-stage budgeted mip loading, larger-image replacement with single ownership and conservative transient allocation limits.
+- Track resident, pinned and peak nominal texture bytes, upgrades and evictions in logs.
+- Release replaced and unreferenced streamed textures and preserve low-memory fallback.
+- Add synthetic priority and progressive queue regression tests. No CI dispatched or tests run.
+
 ## 0.24.0 — Advanced Resource Streaming & Memory Management
 
 - Add single-worker texture decoding with one pending result, per-image/cumulative limits and cancellation.

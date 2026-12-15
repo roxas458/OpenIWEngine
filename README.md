@@ -2,14 +2,14 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.24.0-blue)
+![Version](https://img.shields.io/badge/version-0.25.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.24.0 — Advanced Resource Streaming & Memory Management
+## Version 0.25.0 — Advanced Texture Residency & Resource Cache
 
 - Experimental PC32 MaterialTechniqueSet prefix traversal: 34 technique references, passes, vertex declarations, shader program bytes, argument arrays and literal constants.
 - Logical virtual-block accounting and typed backward references to already parsed objects; top-level insert aliases for technique sets.
@@ -115,3 +115,7 @@ Mobile defaults to adaptive resolution, desktop to fixed. `--adaptive` / `--fixe
 ## 0.24.0 startup texture streaming
 
 For ordinary imported static previews, external material textures are resolved/decompressed on one background CPU worker after the GPU scene is initialized with fallback textures. A single decoded result is queued (up to 4 MiB), with at most 128 names and the remaining auxiliary budget. Main thread consumes at most one result per frame and owns GPU uploads. Embedded textures, explicit maps and lightmaps remain synchronous. `--no-stream` retains synchronous lookup; smoke runs remain deterministic. Backgrounding pauses new jobs; low-memory notification stops the optional stream and releases its GPU textures, switching to fallback until restart. This is initial scene-load streaming, not camera-distance mip residency or full device-loss recovery. Source-only; no build or runtime tests performed.
+
+## 0.25.0 progressive residency
+
+Static preview texture requests are ordered by aggregate index count, with deterministic name tie-breaking. The worker first tries compact decoded images up to 256 KiB using half its remaining budget, then attempts larger mip levels (up to 4 MiB) with the remaining budget. The main thread swaps in successful larger textures and releases replaced GPU handles. Accounting is conservative: the worker charges both decoded generations and the renderer requires room for a replacement before releasing the old one. Unreferenced streamed textures can be evicted during statistics collection; static batches normally keep their textures referenced. Low-memory cleanup still drops all optional streamed textures. Diagnostics report nominal decoded RGBA bytes, not driver VRAM or total memory. This is progressive startup residency, not a persistent disk cache, view-dependent streaming, full GPU mip chains or device-loss recovery. Source-only; no builds or tests executed.

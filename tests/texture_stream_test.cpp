@@ -22,5 +22,24 @@ int main(){
         TextureStream stream({"oversized"},4,[](const std::string&,std::size_t)->std::optional<Texture>{return Texture{2,2,Bytes(16)};});
         if(stream.take(true))return 3;
     }
+    auto priority=prioritized_textures({{"a",3},{"b",9},{"a",8},{"c",9},{"",99}});
+    if(priority!=std::vector<std::string>{"a","b","c"})return 4;
+    {
+        TextureStream stream({"sample"},1024u*1024u,[](const std::string&,std::size_t budget)->std::optional<Texture>{
+            unsigned side=budget>=1024u*1024u?512:budget>=256u*1024u?256:128;
+            return Texture{static_cast<std::uint16_t>(side),static_cast<std::uint16_t>(side),Bytes(side*side*4)};
+        },true);
+        auto coarse=stream.take(true),fine=stream.take(true);
+        // Remaining 768 KiB cannot fit the next 1 MiB mip.
+        if(!coarse||coarse->texture.width!=256||fine||stream.take(true))return 5;
+    }
+    {
+        TextureStream stream({"sample"},2u*1024u*1024u,[](const std::string&,std::size_t budget)->std::optional<Texture>{
+            unsigned side=budget>=1024u*1024u?512:256;
+            return Texture{static_cast<std::uint16_t>(side),static_cast<std::uint16_t>(side),Bytes(side*side*4)};
+        },true);
+        auto coarse=stream.take(true),fine=stream.take(true);
+        if(!coarse||!fine||coarse->texture.width!=256||fine->texture.width!=512||stream.take(true))return 6;
+    }
     return 0;
 }

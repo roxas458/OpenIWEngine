@@ -29,7 +29,10 @@ struct HardwareMesh {
     struct Batch{Uint32 first,count;SDL_GPUTexture* texture;SDL_GPUTexture* light;std::string material;};
     std::vector<Batch> batches;
     std::vector<SDL_GPUTexture*> material_textures;
-    std::map<std::string,SDL_GPUTexture*> streamed_textures;
+    struct ResidentTexture {SDL_GPUTexture* texture{};std::size_t bytes{};};
+    std::map<std::string,ResidentTexture> streamed_textures;
+    std::size_t pinned_texture_bytes{},streamed_bytes{},peak_streamed_bytes{};
+    std::size_t texture_upgrades{},texture_evictions{};
     std::size_t stream_budget{},stream_limit{};
     Uint32 width{},height{},count{};
     SDL_GPUIndexElementSize index_size{SDL_GPU_INDEXELEMENTSIZE_32BIT};
@@ -37,6 +40,7 @@ struct HardwareMesh {
     bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f,const openiw::ExploreCamera* camera=nullptr);
     bool stream_texture(const std::string& name,const openiw::Texture& texture);
     void discard_streamed();
+    void evict_unused_streamed();
     void reset_targets();
     void release();
 };
