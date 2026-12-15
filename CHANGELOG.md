@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.21.0 — Advanced Material & Shader Runtime
+
+- Add shared four-sampler diagnostic shader paths for Vulkan/SPIR-V and Metal/MSL, neutral fallback maps and a generated material test scene.
+- Optional BC5 normal maps and 2D reflection contribution maps with fixed tangent-space diffuse lighting; no retail shader execution or physically based reflections.
+- Offer Material test in the native mobile startup selector.
+- Apply 32 MiB mobile / 64 MiB desktop auxiliary texture limits and upload only referenced material and lightmap slots.
+- Preserve single ownership for cached GPU textures and neutral touch UI rendering; honor selected GPU backend in smoke mode.
+- Update mobile package versions and synthetic regression assertions. No CI dispatched or tests executed.
+
 ## 0.20.0 — Advanced Texture & Rendering Runtime
 
 - Decode unsigned BC5/DXN blocks, including non-multiple-of-four dimensions.

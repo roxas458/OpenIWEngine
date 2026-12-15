@@ -12,6 +12,26 @@ Texture checker_texture(){
     }
     return t;
 }
+float preview_normal_factor(std::array<float,4> sample){
+    const float x=sample[0]*2.f-1.f,y=sample[1]*2.f-1.f,z=sample[2]*2.f-1.f;
+    const float inv=1.f/std::sqrt(std::max(x*x+y*y+z*z,1e-6f));
+    const float d=std::clamp((x*.36f+y*.48f+z*.8f)*inv,0.f,1.f);
+    return 1.f+std::clamp(sample[3],0.f,1.f)*((.25f+.75f*d)/.85f-1.f);
+}
+PreviewMaterialMaps material_test_maps(){
+    PreviewMaterialMaps maps{{32,32,Bytes(32*32*4)},{32,32,Bytes(32*32*4)}};
+    for(unsigned y=0;y<32;++y)for(unsigned x=0;x<32;++x){
+        auto i=4*(y*32+x);
+        auto nx=.35f*std::sin(float(x)*6.2831853f/16.f);
+        auto ny=.35f*std::cos(float(y)*6.2831853f/16.f);
+        auto nz=std::sqrt(1.f-nx*nx-ny*ny);
+        auto enc=[](float v){return static_cast<std::uint8_t>(std::lround((v*.5f+.5f)*255.f));};
+        maps.normal.rgba[i]=enc(nx);maps.normal.rgba[i+1]=enc(ny);maps.normal.rgba[i+2]=enc(nz);maps.normal.rgba[i+3]=255;
+        const auto band=static_cast<std::uint8_t>(((x/8+y/8)%2)?100:20);
+        maps.reflection.rgba[i]=band/2;maps.reflection.rgba[i+1]=band;maps.reflection.rgba[i+2]=band;maps.reflection.rgba[i+3]=255;
+    }
+    return maps;
+}
 bool light_normal_preview(Texture& texture){
     if(!texture.width||!texture.height||texture.rgba.size()!=std::size_t(texture.width)*texture.height*4)return false;
     constexpr float lx=.36f,ly=.48f,lz=.8f;

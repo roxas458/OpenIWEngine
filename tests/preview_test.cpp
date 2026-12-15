@@ -2,6 +2,7 @@
 #include "openiw/preview.hpp"
 #include <miniz.h>
 #include <algorithm>
+#include <cmath>
 int main(){
     for(unsigned format:{11u,12u,13u}){
         unsigned n=format==11?8:16;
@@ -47,6 +48,13 @@ int main(){
     if(!full||full->width!=4||full->rgba[0]!=90||!half||half->width!=2||half->rgba[0]!=42||!smallest||smallest->rgba[0]!=17)return 13;
     if(openiw::decode_iwi6(mip,16)||openiw::decode_iwi6_with_options(mip,{64,3,false,false}))return 14;
     mip[16]=32;if(openiw::decode_iwi6(mip))return 15;
+    // Generated diagnostic maps and a CPU reference for the shared shader's neutral fallback.
+    auto maps=openiw::material_test_maps();
+    if(maps.normal.width!=32||maps.normal.rgba.size()!=4096||maps.reflection.rgba.size()!=4096)return 16;
+    if(openiw::preview_texture_budget(true)!=32u*1024u*1024u||openiw::preview_texture_budget(false)!=64u*1024u*1024u)return 17;
+    if(openiw::preview_normal_factor({0,0,0,0})!=1.f||
+       std::abs(openiw::preview_normal_factor({.5f,.5f,1.f,1.f})-1.f)>1e-5f||
+       openiw::preview_normal_factor({.5f,.5f,0.f,1.f})>=1.f)return 18;
     openiw::Bytes ff{'I','W','f','f','u','1','0','0',5,0,0,0};
     unsigned char plain[]={1,2,3,4};unsigned char compressed[64];mz_ulong len=sizeof(compressed);
     if(mz_compress(compressed,&len,plain,sizeof(plain))!=MZ_OK)return 3;

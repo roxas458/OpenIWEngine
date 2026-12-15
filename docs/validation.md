@@ -40,3 +40,8 @@ Source-only change. Build workflows remain workflow_dispatch-only on main; no ne
 ## 0.20.0 checkpoint
 
 Source-only change. Added BC5 endpoint/interpolation, edge crop, normal preview and mip selection regression assertions. No new builds or tests executed; hardware and retail compatibility unverified. Main workflows remain manual-only.
+
+## 0.21.0 checkpoint
+
+Source-only change. Four-sampler GLSL/MSL bindings and neutral fallback reviewed; added generated-map, budget and reference-lighting assertions. No shaders compiled, no tests run, no Android/iOS device validation. Original game material compatibility remains unverified.
+A generated material-test Vulkan smoke step is configured for a future manual Native build run; it has not been dispatched.
