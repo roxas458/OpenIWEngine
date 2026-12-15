@@ -49,3 +49,7 @@ A generated material-test Vulkan smoke step is configured for a future manual Na
 ## 0.22.0 checkpoint
 
 Source-only change. Profile, extent, pacing and parsing assertions added. Manual Native build includes a scaled material preview smoke step. No builds dispatched, tests executed or device benchmarks collected. Mobile performance, energy savings and lifecycle behavior require real-device validation.
+
+## 0.23.0 checkpoint
+
+Source-only change. Added synthetic preferences, adaptive resolution bounds/hysteresis and frame metric assertions. No builds or tests executed; no actual FPS, GPU time, memory or power measurements. Vulkan/Metal and mobile lifecycle remain unverified on devices. Main workflow dispatch only.

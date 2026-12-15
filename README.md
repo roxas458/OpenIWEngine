@@ -2,14 +2,14 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.22.0-blue)
+![Version](https://img.shields.io/badge/version-0.23.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.22.0 — Mobile Rendering & Resource Optimization
+## Version 0.23.0 — Advanced Mobile Graphics & Runtime Stability
 
 - Experimental PC32 MaterialTechniqueSet prefix traversal: 34 technique references, passes, vertex declarations, shader program bytes, argument arrays and literal constants.
 - Logical virtual-block accounting and typed backward references to already parsed objects; top-level insert aliases for technique sets.
@@ -107,3 +107,7 @@ Shared Vulkan and Metal preview shaders use four texture samplers (albedo, light
 ## 0.22.0 preview quality
 
 Low 50% / 30 FPS, Medium 75% / 30 FPS, High 100% / 60 FPS. Mobile startup offers a quality dialog (Medium default); desktop defaults High. `--quality low|medium|high`, `--render-scale 50..100`, `--fps 15..120`. Internal GPU color/depth targets are scaled and blitted to the swapchain; the touch overlay shares the scaled target. Unsupported target formats fall back to native resolution; allocation failures report an error. Frame pacing uses elapsed time, foreground resume invalidates size-dependent targets and resets timing/input. Auxiliary texture budget on mobile is 16/24/32 MiB, desktop 32/48/64 MiB. No measured power or FPS claims; no full device-loss recovery. Source only, manual builds unchanged.
+
+## 0.23.0 adaptive preview
+
+Mobile defaults to adaptive resolution, desktop to fixed. `--adaptive` / `--fixed-scale`, `--stats` for timing logs and desktop window title. Resolution changes by five percentage points after sustained frame work pressure, bounded at 50% and the selected profile ceiling; three fast windows are required for an increase. Timing is CPU/submission/wait elapsed time, not measured GPU execution. Mobile Graphics settings in the scene picker saves quality and adaptive mode in a small local graphics.cfg; CLI overrides are session-only. Loose image lookup is indexed and archive mounting deferred until necessary. Render-target allocation retries at reduced scale, and resume resets metrics/input/targets. No full GPU device-loss recovery; no hardware measurements or builds run.

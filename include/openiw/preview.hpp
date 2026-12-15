@@ -4,6 +4,7 @@
 #include <array>
 #include <algorithm>
 #include <string_view>
+#include <string>
 #include <optional>
 #include <cstdint>
 namespace openiw {
@@ -36,6 +37,53 @@ constexpr std::uint64_t frame_delay_ns(std::uint64_t elapsed,unsigned fps){
     auto period=1000000000ull/fps;
     return elapsed<period?period-elapsed:0;
 }
+constexpr std::string_view quality_name(PreviewQuality q){
+    switch(q){case PreviewQuality::low:return "low";case PreviewQuality::medium:return "medium";default:return "high";}
+}
+struct PreviewPreferences {PreviewQuality quality=PreviewQuality::medium;bool adaptive=true;};
+inline std::string encode_preferences(PreviewPreferences p){
+    return "v1 "+std::string(quality_name(p.quality))+(p.adaptive?" adaptive\n":" fixed\n");
+}
+inline std::optional<PreviewPreferences> decode_preferences(std::string_view s){
+    if(s.size()>64||!s.starts_with("v1 "))return std::nullopt;
+    s.remove_prefix(3);
+    if(s.ends_with("\n"))s.remove_suffix(1);
+    auto space=s.find(' ');if(space==s.npos)return std::nullopt;
+    auto q=parse_preview_quality(s.substr(0,space));if(!q)return std::nullopt;
+    auto mode=s.substr(space+1);
+    if(mode!="adaptive"&&mode!="fixed")return std::nullopt;
+    return PreviewPreferences{*q,mode=="adaptive"};
+}
+// Work time includes CPU submission/acquisition waits, not GPU timestamp queries.
+struct AdaptiveScale {
+    unsigned ceiling=100,scale=100,samples=0,fast_windows=0;
+    std::uint64_t total=0;
+    void reset(unsigned cap){ceiling=scale=std::clamp(cap,50u,100u);clear();}
+    void clear(){samples=fast_windows=0;total=0;}
+    bool observe(std::uint64_t work_ns,unsigned fps){
+        if(!fps||!work_ns)return false;
+        total+=std::min<std::uint64_t>(work_ns,250000000);
+        if(++samples<30)return false;
+        auto avg=total/samples;total=0;samples=0;
+        auto target=1000000000ull/fps;auto previous=scale;
+        if(avg>target*115/100){scale=std::max(50u,scale-std::min(scale-50u,5u));fast_windows=0;}
+        else if(avg<target*80/100){
+            if(++fast_windows>=3){scale=std::min(ceiling,scale+5);fast_windows=0;}
+        }else fast_windows=0;
+        return previous!=scale;
+    }
+};
+struct FrameMetrics {
+    std::uint64_t duration=0,work=0;unsigned frames=0;
+    void clear(){duration=work=0;frames=0;}
+    bool add(std::uint64_t interval,std::uint64_t cpu_work){
+        if(!interval||interval>1000000000ull){clear();return false;}
+        duration+=interval;work+=cpu_work;++frames;return duration>=1000000000ull;
+    }
+    double fps()const{return duration?double(frames)*1e9/double(duration):0.;}
+    double frame_ms()const{return frames?double(duration)/frames/1e6:0.;}
+    double work_ms()const{return frames?double(work)/frames/1e6:0.;}
+};
 struct PreviewMaterialMaps { Texture normal,reflection; };
 // Generated texture data for the platform-independent material test.
 PreviewMaterialMaps material_test_maps();

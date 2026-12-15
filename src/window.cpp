@@ -19,6 +19,7 @@
 #include <mutex>
 #include <cstdlib>
 #include <charconv>
+#include <cstdio>
 #include "openiw/zone.hpp"
 #include "openiw/iw3_runtime.hpp"
 #include "openiw/audio.hpp"
@@ -82,7 +83,7 @@ std::vector<SceneChoice> scene_choices(const fs::path& root,bool include_zones){
     std::sort(result.begin(),result.end(),[](const auto& a,const auto& b){return a.stamp==b.stamp?a.file<b.file:a.stamp>b.stamp;});
     return result;
 }
-int select_scene(const std::vector<SceneChoice>& choices){
+int select_scene(const std::vector<SceneChoice>& choices,bool settings_menu){
     constexpr int demo_id=-2,close_id=-3,material_id=-5;
     auto n=std::min<std::size_t>(choices.size(),6);
     std::vector<std::string> labels;labels.reserve(n);
@@ -97,6 +98,7 @@ int select_scene(const std::vector<SceneChoice>& choices){
     for(std::size_t i=0;i<n;++i)buttons.push_back({0,static_cast<int>(i),labels[i].c_str()});
     buttons.push_back({SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,demo_id,"Test room"});
     buttons.push_back({0,material_id,"Material test"});
+    if(settings_menu)buttons.push_back({0,-6,"Graphics settings"});
     buttons.push_back({SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,close_id,"Close"});
     SDL_MessageBoxData dialog{};
     dialog.flags=SDL_MESSAGEBOX_INFORMATION;dialog.title="OpenIWEngine — Scene selection";
@@ -106,14 +108,37 @@ int select_scene(const std::vector<SceneChoice>& choices){
     if(!SDL_ShowMessageBox(&dialog,&choice)){SDL_Log("Scene selector unavailable: %s",SDL_GetError());return -4;}
     return choice;
 }
-openiw::PreviewQuality select_quality(openiw::PreviewQuality fallback){
-    const SDL_MessageBoxButtonData buttons[]={{0,0,"Low (50%, 30 FPS)"},{SDL_MESSAGEBOX_BUTTON_RETURNKEY_DEFAULT,1,"Medium (75%, 30 FPS)"},{0,2,"High (100%, 60 FPS)"}};
-    SDL_MessageBoxData dialog{};dialog.flags=SDL_MESSAGEBOX_INFORMATION;
-    dialog.title="OpenIWEngine — Graphics";dialog.message="Select preview quality";
-    dialog.numbuttons=3;dialog.buttons=buttons;
-    int selected=-1;
-    if(!SDL_ShowMessageBox(&dialog,&selected)||selected<0||selected>2)return fallback;
-    return static_cast<openiw::PreviewQuality>(selected);
+openiw::PreviewPreferences select_quality(openiw::PreviewPreferences prefs){
+    const SDL_MessageBoxButtonData buttons[]={{0,0,"Low (50%, 30 FPS)"},{0,1,"Medium (75%, 30 FPS)"},{0,2,"High (100%, 60 FPS)"},{0,3,"Toggle adaptive resolution"},{SDL_MESSAGEBOX_BUTTON_ESCAPEKEY_DEFAULT,4,"Done"}};
+    for(;;){
+        std::string message="Current: "+std::string(openiw::quality_name(prefs.quality))+(prefs.adaptive?" / adaptive":" / fixed");
+        SDL_MessageBoxData dialog{};dialog.flags=SDL_MESSAGEBOX_INFORMATION;
+        dialog.title="OpenIWEngine — Graphics";dialog.message=message.c_str();
+        dialog.numbuttons=5;dialog.buttons=buttons;
+        int selected=-1;
+        if(!SDL_ShowMessageBox(&dialog,&selected)||selected<0||selected>=4)return prefs;
+        if(selected==3)prefs.adaptive=!prefs.adaptive;
+        else prefs.quality=static_cast<openiw::PreviewQuality>(selected);
+    }
+}
+fs::path preferences_path(){
+    char* path=SDL_GetPrefPath("OpenIWEngine","OpenIWEngine");
+    if(!path)return {};
+    fs::path file=fs::path(path)/"graphics.cfg";SDL_free(path);return file;
+}
+std::optional<openiw::PreviewPreferences> load_preferences(const fs::path& path){
+    if(path.empty())return std::nullopt;
+    std::error_code ec;auto size=fs::file_size(path,ec);
+    if(ec||size>64||!size)return std::nullopt;
+    std::ifstream in(path,std::ios::binary);std::string bytes(static_cast<std::size_t>(size),' ');
+    if(!in.read(bytes.data(),static_cast<std::streamsize>(bytes.size())))return std::nullopt;
+    return openiw::decode_preferences(bytes);
+}
+void save_preferences(const fs::path& path,openiw::PreviewPreferences prefs){
+    if(path.empty())return;
+    std::ofstream out(path,std::ios::binary|std::ios::trunc);
+    out<<openiw::encode_preferences(prefs);out.close();
+    if(!out)SDL_Log("Could not save graphics settings");
 }
 fs::path local_data(){
 #if defined(SDL_PLATFORM_IOS)
@@ -172,9 +197,19 @@ std::map<std::string,openiw::Texture> material_images(const fs::path& root,const
     if(names.empty())return result;
     const auto catalog=openiw::scan_assets(root);
     openiw::Vfs vfs;
-    for(const auto& item:catalog.entries)if(item.kind==openiw::AssetKind::iwd_archive){
-        std::string error;vfs.mount_iwd(root/item.path,error);
+    std::multimap<std::string,fs::path> loose;
+    for(const auto& item:catalog.entries)if(item.kind==openiw::AssetKind::image){
+        auto key=openiw::virtual_path("images/"+fs::path(item.path).filename().string());
+        if(key)loose.emplace(*key,root/item.path);
     }
+    bool mounted=false;
+    auto mount_archives=[&](){
+        if(mounted)return;
+        mounted=true;
+        for(const auto& item:catalog.entries)if(item.kind==openiw::AssetKind::iwd_archive){
+            std::string error;vfs.mount_iwd(root/item.path,error);
+        }
+    };
     unsigned attempted=0;
     for(const auto& name:names){
         if(++attempted>128||budget==0)break;
@@ -184,12 +219,9 @@ std::map<std::string,openiw::Texture> material_images(const fs::path& root,const
         auto key=openiw::virtual_path("images/"+stem+".iwi");
         if(!key)continue;
         std::optional<openiw::Texture> image;
-        for(const auto& item:catalog.entries){
-            if(item.kind!=openiw::AssetKind::image)continue;
-            auto leaf=openiw::virtual_path("images/"+fs::path(item.path).filename().string());
-            if(leaf==key){image=read_image(root/item.path,budget,true);if(image)break;}
-        }
-        if(!image)if(auto data=vfs.read(*key))image=openiw::decode_iwi6_with_options(*data,{budget,0,true,false});
+        auto [first,last]=loose.equal_range(*key);
+        for(auto it=first;it!=last;++it){image=read_image(it->second,budget,true);if(image)break;}
+        if(!image){mount_archives();if(auto data=vfs.read(*key))image=openiw::decode_iwi6_with_options(*data,{budget,0,true,false});}
         if(image&&image->rgba.size()<=budget){
             budget-=image->rgba.size();SDL_Log("Material resolved: %s",key->c_str());
             result.emplace(name,std::move(*image));
@@ -248,7 +280,8 @@ int main(int argc,char** argv){
         false;
 #endif
     auto quality=mobile?openiw::PreviewQuality::medium:openiw::PreviewQuality::high;
-    bool explicit_quality=false;unsigned fps_override=0,scale_override=0;
+    bool explicit_quality=false,show_stats=false;std::optional<bool> adaptive_override;
+    bool adaptive=mobile;unsigned fps_override=0,scale_override=0;
     auto parse_number=[](std::string_view s,unsigned& value){
         const auto result=std::from_chars(s.data(),s.data()+s.size(),value);
         return result.ec==std::errc{}&&result.ptr==s.data()+s.size();
@@ -270,6 +303,9 @@ int main(int argc,char** argv){
         else if(a=="--quality"&&i+1<argc){
             auto q=openiw::parse_preview_quality(argv[++i]);if(!q)return 2;quality=*q;explicit_quality=true;
         }
+        else if(a=="--adaptive")adaptive_override=true;
+        else if(a=="--fixed-scale")adaptive_override=false;
+        else if(a=="--stats")show_stats=true;
         else if(a=="--fps"&&i+1<argc){if(!parse_number(argv[++i],fps_override)||fps_override<15||fps_override>120)return 2;}
         else if(a=="--render-scale"&&i+1<argc){if(!parse_number(argv[++i],scale_override)||scale_override<50||scale_override>100)return 2;}
         else if(a=="--data"&&i+1<argc)data=argv[++i];
@@ -306,12 +342,13 @@ int main(int argc,char** argv){
     LogFile log;if(!log_path.empty()&&!log.open(log_path)){SDL_Log("Cannot create new .log file");return 2;}
     if(!SDL_Init(SDL_INIT_VIDEO)){SDL_Log("%s",SDL_GetError());return 1;}
     SDL_SetEventFilter(lifecycle,nullptr);
-    if(mobile&&choose_scene&&!explicit_quality&&!smoke&&!gpu_smoke)quality=select_quality(quality);
-    auto settings=openiw::preview_settings(quality,mobile);
-    if(fps_override)settings.fps=fps_override;
-    if(scale_override)settings.scale_percent=scale_override;
-    const auto texture_budget=settings.texture_budget;
-    SDL_Log("Quality: %u%%, FPS cap %u, auxiliary texture budget %zu",settings.scale_percent,settings.fps,texture_budget);
+    const auto config=(!smoke&&!gpu_smoke)?preferences_path():fs::path{};
+    const auto saved=load_preferences(config);
+    if(saved&&!explicit_quality)quality=saved->quality;
+    if(saved)adaptive=saved->adaptive;
+    if(mobile&&choose_scene&&!saved&&!explicit_quality&&!smoke&&!gpu_smoke){
+        auto prefs=select_quality({quality,adaptive});quality=prefs.quality;adaptive=prefs.adaptive;save_preferences(config,prefs);
+    }
     const auto root=!data.empty()?data:(smoke||gpu_smoke)?fs::path{}:local_data();
     if(!zone.empty()){
         auto metadata=openiw::inspect_zone_file(zone);
@@ -319,13 +356,14 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.22.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.23.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&!material_demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
         fs::path selected;
         if(choose_scene&&!smoke&&!gpu_smoke){
-            int choice=select_scene(choices);
+            int choice=select_scene(choices,mobile&&!explicit_quality);
+            while(choice==-6){auto prefs=select_quality({quality,adaptive});quality=prefs.quality;adaptive=prefs.adaptive;save_preferences(config,prefs);choice=select_scene(choices,true);}
             if(choice==-2){demo=true;walk=explore=!orbit_only;}
             else if(choice==-5){material_demo=true;}
             else if(choice==-3||choice==-1){SDL_Quit();return 0;}
@@ -339,6 +377,13 @@ int main(int argc,char** argv){
         else if(selected.extension()==".ff")zone_world=selected;
         else model=selected;
     }
+    if(adaptive_override)adaptive=*adaptive_override;
+    if(scale_override&&!adaptive_override)adaptive=false;
+    auto settings=openiw::preview_settings(quality,mobile);
+    if(fps_override)settings.fps=fps_override;
+    if(scale_override)settings.scale_percent=scale_override;
+    const auto texture_budget=settings.texture_budget;
+    SDL_Log("Quality: %u%%, FPS cap %u, auxiliary texture budget %zu, adaptive %s",settings.scale_percent,settings.fps,texture_budget,adaptive?"on":"off");
     auto mesh=demo?openiw::navigation_demo():openiw::sample_mesh();bool imported=false;
     std::vector<openiw::LightmapNames> scene_lightmaps;
     std::map<std::string,openiw::Texture> embedded;
@@ -491,7 +536,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.22.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.23.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -524,6 +569,8 @@ int main(int argc,char** argv){
     PreviewAudio audio;if(!wav.empty()&&!audio.play(wav))SDL_Log("Audio preview unavailable: %s",SDL_GetError());
     bool audio_paused=false;
     auto seen_resume=resume_generation.load();
+    openiw::AdaptiveScale controller;controller.reset(settings.scale_percent);
+    openiw::FrameMetrics metrics;Uint64 previous_present=0;
     unsigned test_frames=0;Uint64 previous_tick=SDL_GetTicks();const Uint64 smoke_start=previous_tick;
     bool running=gpu||texture; if(!running)status=1;
     while(running){
@@ -545,10 +592,11 @@ int main(int argc,char** argv){
         }
         if(!running)break;
         if(gpu_smoke&&SDL_GetTicks()-smoke_start>10000){SDL_Log("GPU smoke timed out");status=1;break;}
-        if(suspended.load()){stick.reset();if(!audio_paused){audio.pause(true);audio_paused=true;}previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}
+        if(suspended.load()){controller.clear();metrics.clear();previous_present=0;stick.reset();if(!audio_paused){audio.pause(true);audio_paused=true;}previous_tick=SDL_GetTicks();SDL_Delay(50);continue;}
         const auto resumed=resume_generation.load();
         if(resumed!=seen_resume){
             seen_resume=resumed;stick.reset();finger=0;previous_tick=SDL_GetTicks();
+            controller.clear();metrics.clear();previous_present=0;
             if(hardware_active)hardware.reset_targets();
         }
         if(audio_paused){audio.pause(false);audio_paused=false;}
@@ -568,6 +616,25 @@ int main(int argc,char** argv){
             SDL_UpdateTexture(texture,nullptr,frame.data(),openiw::preview_width*4)&&
             SDL_RenderClear(renderer)&&SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
         if(!ok){SDL_Log("Frame failed: %s",SDL_GetError());status=1;break;}
+        const Uint64 completed=SDL_GetTicksNS();
+        if(hardware_active&&hardware.presented&&!gpu_smoke){
+            if(adaptive&&hardware.scaling_available){
+                // Allocation fallback may have reduced the requested scale independently.
+                if(hardware.scale_percent!=controller.scale){controller.scale=std::min(controller.ceiling,hardware.scale_percent);controller.clear();}
+                if(controller.observe(completed-frame_begin,settings.fps))hardware.scale_percent=controller.scale;
+            }
+        }
+        if(!gpu_smoke&&!smoke&&(!hardware_active||hardware.presented)){
+            if(previous_present&&metrics.add(completed-previous_present,completed-frame_begin)){
+                if(show_stats||mobile){
+                    const unsigned scale=hardware_active?hardware.target_scale:100;
+                    SDL_Log("Preview %.1f FPS | %.2f ms frame | %.2f ms CPU/wait | scale %u%%",metrics.fps(),metrics.frame_ms(),metrics.work_ms(),scale);
+                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.23.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
+                }
+                metrics.clear();
+            }
+            previous_present=completed;
+        }else if(!smoke&&!gpu_smoke){previous_present=0;metrics.clear();}
         if(smoke)break;
         if(gpu_smoke&&(!hardware_active||hardware.presented)&&++test_frames>=3)break;
         if(!gpu_smoke){const auto delay=openiw::frame_delay_ns(SDL_GetTicksNS()-frame_begin,settings.fps);if(delay)SDL_DelayNS(delay);}

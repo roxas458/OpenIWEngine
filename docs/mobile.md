@@ -1,4 +1,4 @@
-# Mobile foundation 0.22.0
+# Mobile foundation 0.23.0
 
 This is a native asset-preview application, not a game. The default GPU path renders indexed mesh geometry with depth testing via Vulkan/Metal. CPU texture preview is a fallback. Touch drag and a logical left joystick rotate the camera. Hardware behavior and original game resources remain unverified.
 
@@ -57,3 +57,7 @@ Android arm64 (API 26+, Vulkan) and iOS arm64 (iOS 15+, Metal) share the C++ res
 ## 0.22.0 quality profiles
 
 Startup quality chooser: Low (50%, 30 FPS, 16 MiB auxiliary textures), Medium (75%, 30 FPS, 24 MiB, default), High (100%, 60 FPS, 32 MiB). Shared Vulkan/Metal color and depth target scaling, GPU blit, elapsed-time pacing, foreground target recreation and touch/timing reset. UI is scaled with scene. Actual refresh rate and device memory/power depend on the platform. This does not rebuild a lost GPU device. Android versionCode 23 and iOS bundle version 23. No compilation or hardware test performed.
+
+## 0.23.0 adaptive preview
+
+Quality and adaptive/fixed mode are saved locally using SDL's app preferences directory. Graphics settings is available in the startup scene picker; invalid or missing configuration uses defaults. Default mobile Medium, adaptive enabled. 50% minimum and selected profile ceiling, five-point steps; CPU/wait timing is a heuristic, not GPU profiling. Frame interval, FPS and work-time logs are emitted approximately once per second on mobile. Resume clears timing and invalidates transient targets. Allocation retries reduce scale; complete device-loss recovery and real-device validation are pending. Android versionCode 24 and iOS bundle version 24. No new builds.

@@ -15,6 +15,8 @@ struct HardwareMesh {
     SDL_GPUTextureFormat color_format{};
     unsigned scale_percent=100;
     bool presented=false;
+    bool scaling_available=true;
+    unsigned target_scale=100;
     SDL_GPUTextureFormat depth_format{SDL_GPU_TEXTUREFORMAT_D16_UNORM};
     SDL_GPUTexture* albedo{};
     SDL_GPUTexture* ui_white{};

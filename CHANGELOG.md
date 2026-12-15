@@ -1,5 +1,14 @@
 # Changelog
 
+## 0.23.0 — Advanced Mobile Graphics & Runtime Stability
+
+- Add bounded adaptive resolution with 30-frame sampling and slower quality recovery.
+- Log frame intervals, submitted preview FPS and CPU/wait duration; optional desktop title statistics.
+- Save mobile quality and adaptive mode in local versioned preferences; graphics settings accessible from scene selector.
+- Retry failed render-target allocations at lower scale, reset timing and target state after foreground resume.
+- Index loose texture names and defer archive mounting until a lookup needs it.
+- Add synthetic preference, scale-controller and timing regression assertions. Manual CI only; no build or runtime tests performed.
+
 ## 0.22.0 — Mobile Rendering & Resource Optimization
 
 - Add shared quality profiles, mobile startup quality chooser and explicit FPS/render-scale overrides.

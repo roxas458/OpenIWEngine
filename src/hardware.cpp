@@ -215,12 +215,13 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     if(!SDL_WaitAndAcquireGPUSwapchainTexture(cmd,window,&swap,&w,&h)){SDL_CancelGPUCommandBuffer(cmd);return false;}
     if(!swap)return SDL_SubmitGPUCommandBuffer(cmd);
     if(!w||!h){SDL_SubmitGPUCommandBuffer(cmd);return false;}
+    if(!scaling_available)scale_percent=100;
     unsigned rw=openiw::scaled_extent(w,scale_percent),rh=openiw::scaled_extent(h,scale_percent);
     bool scaled=rw!=w||rh!=h;
     constexpr auto color_usage=SDL_GPU_TEXTUREUSAGE_COLOR_TARGET|SDL_GPU_TEXTUREUSAGE_SAMPLER;
     if(scaled&&!SDL_GPUTextureSupportsFormat(gpu,color_format,SDL_GPU_TEXTURETYPE_2D,color_usage)){
         SDL_Log("Scaled color target unsupported; using native resolution");
-        scale_percent=100;rw=w;rh=h;scaled=false;
+        scaling_available=false;scale_percent=100;rw=w;rh=h;scaled=false;
     }
     if(!depth||width!=rw||height!=rh||bool(scaled_color)!=scaled){
         SDL_GPUTextureCreateInfo d{};d.type=SDL_GPU_TEXTURETYPE_2D;d.format=depth_format;
@@ -235,9 +236,12 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
         if(!replacement||(scaled&&!target)){
             if(replacement)SDL_ReleaseGPUTexture(gpu,replacement);
             if(target)SDL_ReleaseGPUTexture(gpu,target);
-            SDL_Log("Render target allocation failed: %s",SDL_GetError());SDL_SubmitGPUCommandBuffer(cmd);return false;
+            SDL_Log("Render target allocation failed: %s",SDL_GetError());
+            // Retry at reduced resolution on the next frame, without destroying the old targets.
+            if(scaling_available&&scale_percent>50){scale_percent=std::max(50u,scale_percent-10u);return SDL_SubmitGPUCommandBuffer(cmd);}
+            SDL_SubmitGPUCommandBuffer(cmd);return false;
         }
-        reset_targets();depth=replacement;scaled_color=target;width=rw;height=rh;
+        reset_targets();depth=replacement;scaled_color=target;width=rw;height=rh;target_scale=scale_percent;
         SDL_Log("Render targets: %ux%u (window %ux%u)",rw,rh,w,h);
     }
     SDL_GPUColorTargetInfo color{};color.texture=scaled?scaled_color:swap;color.clear_color={.06f,.09f,.13f,1.f};
@@ -287,7 +291,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
 void HardwareMesh::reset_targets(){
     if(gpu&&depth)SDL_ReleaseGPUTexture(gpu,depth);
     if(gpu&&scaled_color)SDL_ReleaseGPUTexture(gpu,scaled_color);
-    depth=scaled_color=nullptr;width=height=0;
+    depth=scaled_color=nullptr;width=height=0;target_scale=100;
 }
 void HardwareMesh::release(){
     if(!gpu)return;
