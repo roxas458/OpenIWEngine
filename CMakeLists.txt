@@ -1,7 +1,8 @@
 cmake_minimum_required(VERSION 3.20)
-project(OpenIWEngine VERSION 0.23.0 LANGUAGES C CXX)
+project(OpenIWEngine VERSION 0.24.0 LANGUAGES C CXX)
 
 include(CTest)
+find_package(Threads REQUIRED)
 set(CMAKE_POSITION_INDEPENDENT_CODE ON)
 if(ANDROID OR IOS)
     set(BUILD_TESTING OFF CACHE BOOL "" FORCE)
@@ -23,11 +24,11 @@ set(BULLET_VERSION 3.25)
 set(INSTALL_LIBS OFF)
 add_subdirectory("${bullet_SOURCE_DIR}/src/LinearMath" "${bullet_BINARY_DIR}/LinearMath")
 add_subdirectory("${bullet_SOURCE_DIR}/src/BulletCollision" "${bullet_BINARY_DIR}/BulletCollision")
-add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp src/retail_world.cpp src/animation.cpp src/navigation.cpp src/entities.cpp)
+add_library(openiw_core STATIC src/install_layout.cpp src/assets.cpp src/vfs.cpp src/formats.cpp src/preview.cpp src/mesh.cpp src/iw3_world.cpp src/zone.cpp src/native_geometry.cpp src/iw3_runtime.cpp src/iw3_assets.cpp src/retail_world.cpp src/animation.cpp src/navigation.cpp src/entities.cpp src/texture_stream.cpp)
 target_include_directories(openiw_core PUBLIC include)
 target_compile_features(openiw_core PUBLIC cxx_std_20)
 target_include_directories(openiw_core PRIVATE "${bullet_SOURCE_DIR}/src")
-target_link_libraries(openiw_core PRIVATE miniz BulletCollision LinearMath)
+target_link_libraries(openiw_core PRIVATE miniz BulletCollision LinearMath Threads::Threads)
 set_target_properties(openiw_core PROPERTIES CXX_EXTENSIONS OFF)
 
 if(MSVC)
@@ -53,6 +54,9 @@ if(BUILD_TESTING)
     add_executable(openiw_preview_test tests/preview_test.cpp)
     target_link_libraries(openiw_preview_test PRIVATE openiw_core miniz)
     add_test(NAME preview COMMAND openiw_preview_test)
+    add_executable(openiw_texture_stream_test tests/texture_stream_test.cpp)
+    target_link_libraries(openiw_texture_stream_test PRIVATE openiw_core Threads::Threads)
+    add_test(NAME texture_stream COMMAND openiw_texture_stream_test)
     add_executable(openiw_mesh_test tests/mesh_test.cpp)
     target_link_libraries(openiw_mesh_test PRIVATE openiw_core miniz)
     add_test(NAME mesh COMMAND openiw_mesh_test)
@@ -123,8 +127,8 @@ if(OPENIW_BUILD_WINDOW)
             OUTPUT_NAME OpenIWEngine
             MACOSX_BUNDLE_INFO_PLIST "${CMAKE_CURRENT_SOURCE_DIR}/platform/ios/Info.plist"
             MACOSX_BUNDLE_GUI_IDENTIFIER org.openiwengine.mobile
-            MACOSX_BUNDLE_BUNDLE_VERSION 24
-            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.23.0
+            MACOSX_BUNDLE_BUNDLE_VERSION 25
+            MACOSX_BUNDLE_SHORT_VERSION_STRING 0.24.0
             XCODE_ATTRIBUTE_PRODUCT_BUNDLE_IDENTIFIER org.openiwengine.mobile
             XCODE_ATTRIBUTE_TARGETED_DEVICE_FAMILY "1,2"
             XCODE_ATTRIBUTE_CODE_SIGNING_ALLOWED NO)

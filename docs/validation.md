@@ -53,3 +53,7 @@ Source-only change. Profile, extent, pacing and parsing assertions added. Manual
 ## 0.23.0 checkpoint
 
 Source-only change. Added synthetic preferences, adaptive resolution bounds/hysteresis and frame metric assertions. No builds or tests executed; no actual FPS, GPU time, memory or power measurements. Vulkan/Metal and mobile lifecycle remain unverified on devices. Main workflow dispatch only.
+
+## 0.24.0 checkpoint
+
+Source-only change. Added deterministic CPU queue tests for cumulative limits, duplicate names, malformed output, cancellation. Synchronous smoke runs remain unchanged. Asynchronous uploads, background resume and low-memory cleanup require device validation. No CI dispatched or tests executed.

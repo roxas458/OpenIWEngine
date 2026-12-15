@@ -26,13 +26,17 @@ struct HardwareMesh {
     SDL_GPUBuffer* ui_vertices{};
     SDL_GPUSampler* sampler{};
     SDL_GPUSampler* light_sampler{};
-    struct Batch{Uint32 first,count;SDL_GPUTexture* texture;SDL_GPUTexture* light;};
+    struct Batch{Uint32 first,count;SDL_GPUTexture* texture;SDL_GPUTexture* light;std::string material;};
     std::vector<Batch> batches;
     std::vector<SDL_GPUTexture*> material_textures;
+    std::map<std::string,SDL_GPUTexture*> streamed_textures;
+    std::size_t stream_budget{},stream_limit{};
     Uint32 width{},height{},count{};
     SDL_GPUIndexElementSize index_size{SDL_GPU_INDEXELEMENTSIZE_32BIT};
     bool init(SDL_GPUDevice*, SDL_Window*, const openiw::Mesh&, const openiw::Texture&,const std::map<std::string,openiw::Texture>&,const std::map<unsigned,openiw::Texture>& lightmaps={},const openiw::Texture* normal=nullptr,const openiw::Texture* reflection=nullptr,std::size_t budget=openiw::preview_texture_budget(false));
     bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f,const openiw::ExploreCamera* camera=nullptr);
+    bool stream_texture(const std::string& name,const openiw::Texture& texture);
+    void discard_streamed();
     void reset_targets();
     void release();
 };

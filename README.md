@@ -2,14 +2,14 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.23.0-blue)
+![Version](https://img.shields.io/badge/version-0.24.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.23.0 — Advanced Mobile Graphics & Runtime Stability
+## Version 0.24.0 — Advanced Resource Streaming & Memory Management
 
 - Experimental PC32 MaterialTechniqueSet prefix traversal: 34 technique references, passes, vertex declarations, shader program bytes, argument arrays and literal constants.
 - Logical virtual-block accounting and typed backward references to already parsed objects; top-level insert aliases for technique sets.
@@ -111,3 +111,7 @@ Low 50% / 30 FPS, Medium 75% / 30 FPS, High 100% / 60 FPS. Mobile startup offers
 ## 0.23.0 adaptive preview
 
 Mobile defaults to adaptive resolution, desktop to fixed. `--adaptive` / `--fixed-scale`, `--stats` for timing logs and desktop window title. Resolution changes by five percentage points after sustained frame work pressure, bounded at 50% and the selected profile ceiling; three fast windows are required for an increase. Timing is CPU/submission/wait elapsed time, not measured GPU execution. Mobile Graphics settings in the scene picker saves quality and adaptive mode in a small local graphics.cfg; CLI overrides are session-only. Loose image lookup is indexed and archive mounting deferred until necessary. Render-target allocation retries at reduced scale, and resume resets metrics/input/targets. No full GPU device-loss recovery; no hardware measurements or builds run.
+
+## 0.24.0 startup texture streaming
+
+For ordinary imported static previews, external material textures are resolved/decompressed on one background CPU worker after the GPU scene is initialized with fallback textures. A single decoded result is queued (up to 4 MiB), with at most 128 names and the remaining auxiliary budget. Main thread consumes at most one result per frame and owns GPU uploads. Embedded textures, explicit maps and lightmaps remain synchronous. `--no-stream` retains synchronous lookup; smoke runs remain deterministic. Backgrounding pauses new jobs; low-memory notification stops the optional stream and releases its GPU textures, switching to fallback until restart. This is initial scene-load streaming, not camera-distance mip residency or full device-loss recovery. Source-only; no build or runtime tests performed.

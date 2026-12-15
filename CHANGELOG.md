@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.24.0 — Advanced Resource Streaming & Memory Management
+
+- Add single-worker texture decoding with one pending result, per-image/cumulative limits and cancellation.
+- Defer external material loading in ordinary imported previews; upload on the main thread and patch matching draw batches.
+- Separate streamed texture ownership, release optional textures on low-memory notification, retain fallback materials.
+- Pause queue on backgrounding, join worker before GPU teardown; retain synchronous mode for deterministic smoke checks.
+- Add synthetic stream budget, duplicate, malformed and cancellation tests. No automatic builds or tests executed.
+
 ## 0.23.0 — Advanced Mobile Graphics & Runtime Stability
 
 - Add bounded adaptive resolution with 30-frame sampling and slower quality recovery.
