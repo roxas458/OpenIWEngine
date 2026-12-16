@@ -33,6 +33,8 @@ struct HardwareMesh {
     std::map<std::string,ResidentTexture> streamed_textures;
     std::size_t pinned_texture_bytes{},streamed_bytes{},peak_streamed_bytes{};
     std::size_t texture_upgrades{},texture_evictions{};
+    SDL_GPUTransferBuffer* stream_staging{};
+    std::size_t staging_capacity{},stream_uploads{},stream_upload_failures{};
     std::size_t stream_budget{},stream_limit{};
     Uint32 width{},height{},count{};
     SDL_GPUIndexElementSize index_size{SDL_GPU_INDEXELEMENTSIZE_32BIT};
@@ -40,6 +42,7 @@ struct HardwareMesh {
     bool draw(SDL_Window*,float yaw,float pitch,float distance,bool touch_ui=false,float stick_x=0.f,float stick_y=0.f,const openiw::ExploreCamera* camera=nullptr);
     bool stream_texture(const std::string& name,const openiw::Texture& texture);
     void discard_streamed();
+    void release_stream_staging();
     void evict_unused_streamed();
     void reset_targets();
     void release();

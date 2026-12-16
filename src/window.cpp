@@ -5,6 +5,7 @@
 #include "openiw/assets.hpp"
 #include "openiw/preview.hpp"
 #include "openiw/texture_stream.hpp"
+#include "openiw/texture_cache.hpp"
 #include <memory>
 #include "openiw/hardware.hpp"
 #include <algorithm>
@@ -184,12 +185,13 @@ openiw::Texture preview_asset(const fs::path& root){
     }
     return openiw::checker_texture();
 }
-std::optional<openiw::Texture> read_image(const fs::path& path,std::size_t budget=64u*1024u*1024u,bool fit=false){
+std::optional<openiw::Texture> read_image(const fs::path& path,std::size_t budget=64u*1024u*1024u,bool fit=false,openiw::TextureDiskCache* cache=nullptr){
     std::error_code ec;
     auto size=fs::file_size(path,ec);
     if(ec||size>64u*1024u*1024u)return std::nullopt;
     std::ifstream in(path,std::ios::binary);openiw::Bytes bytes(static_cast<std::size_t>(size));
     if(!in.read(reinterpret_cast<char*>(bytes.data()),static_cast<std::streamsize>(bytes.size())))return std::nullopt;
+    if(cache&&fit)return cache->decode(bytes,budget);
     return openiw::decode_iwi6_with_options(bytes,{budget,0,fit,false});
 }
 // File catalog and archive handles are confined to the calling thread.
@@ -210,7 +212,7 @@ public:
             }else if(item.kind==openiw::AssetKind::iwd_archive)archives_.push_back(root_/item.path);
         }
     }
-    std::optional<openiw::Texture> read(const std::string& name,std::size_t budget){
+    std::optional<openiw::Texture> read(const std::string& name,std::size_t budget,openiw::TextureDiskCache* cache=nullptr){
         if(root_.empty()||budget<4)return std::nullopt;
         std::string portable=name;std::replace(portable.begin(),portable.end(),'\\','/');
         auto stem=fs::path(portable).stem().string();
@@ -218,12 +220,12 @@ public:
         auto key=openiw::virtual_path("images/"+stem+".iwi");
         if(!key)return std::nullopt;
         auto [first,last]=loose_.equal_range(*key);
-        for(auto it=first;it!=last;++it)if(auto image=read_image(it->second,budget,true))return image;
+        for(auto it=first;it!=last;++it)if(auto image=read_image(it->second,budget,true,cache))return image;
         if(!mounted_){
             mounted_=true;
             for(const auto& archive:archives_){std::string error;vfs_.mount_iwd(archive,error);}
         }
-        if(auto data=vfs_.read(*key))return openiw::decode_iwi6_with_options(*data,{budget,0,true,false});
+        if(auto data=vfs_.read(*key))return cache?cache->decode(*data,budget):openiw::decode_iwi6_with_options(*data,{budget,0,true,false});
         return std::nullopt;
     }
 };
@@ -295,7 +297,7 @@ int main(int argc,char** argv){
         false;
 #endif
     auto quality=mobile?openiw::PreviewQuality::medium:openiw::PreviewQuality::high;
-    bool explicit_quality=false,show_stats=false,no_stream=false;std::optional<bool> adaptive_override;
+    bool explicit_quality=false,show_stats=false,no_stream=false,no_cache=false;std::optional<bool> adaptive_override;
     bool adaptive=mobile;unsigned fps_override=0,scale_override=0;
     auto parse_number=[](std::string_view s,unsigned& value){
         const auto result=std::from_chars(s.data(),s.data()+s.size(),value);
@@ -322,6 +324,7 @@ int main(int argc,char** argv){
         else if(a=="--fixed-scale")adaptive_override=false;
         else if(a=="--stats")show_stats=true;
         else if(a=="--no-stream")no_stream=true;
+        else if(a=="--no-cache")no_cache=true;
         else if(a=="--fps"&&i+1<argc){if(!parse_number(argv[++i],fps_override)||fps_override<15||fps_override>120)return 2;}
         else if(a=="--render-scale"&&i+1<argc){if(!parse_number(argv[++i],scale_override)||scale_override<50||scale_override>100)return 2;}
         else if(a=="--data"&&i+1<argc)data=argv[++i];
@@ -372,7 +375,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.25.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.26.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&!material_demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -561,7 +564,7 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.25.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.26.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
@@ -588,12 +591,18 @@ int main(int argc,char** argv){
         SDL_DestroyWindow(window);SDL_Quit();return 1;
     }
     std::unique_ptr<openiw::TextureStream> stream;
+    const fs::path cache_dir=(no_cache||config.empty())?fs::path{}:config.parent_path()/"texture-cache-v1";
+    constexpr std::uintmax_t cache_limit=(mobile?32u:128u)*1024u*1024u;
     if(hardware_active&&!stream_names.empty()&&hardware.stream_budget>=4){
         try{
             stream=std::make_unique<openiw::TextureStream>(std::move(stream_names),hardware.stream_budget,
-                [root,lookup=std::optional<TextureLookup>{}](const std::string& name,std::size_t budget) mutable {
+                [root,cache_dir,cache_limit,lookup=std::optional<TextureLookup>{},cache=std::optional<openiw::TextureDiskCache>{}](const std::string& name,std::size_t budget) mutable {
                     if(!lookup)lookup.emplace(root);
-                    return lookup->read(name,budget);
+                    if(!cache)cache.emplace(cache_dir,cache_limit);
+                    auto image=lookup->read(name,budget,&*cache);
+                    const auto& c=cache->stats();
+                    if(c.hits||c.misses)SDL_Log("Texture cache: %llu hits, %llu misses, %llu writes, %llu evictions, %llu rejected",static_cast<unsigned long long>(c.hits),static_cast<unsigned long long>(c.misses),static_cast<unsigned long long>(c.writes),static_cast<unsigned long long>(c.evictions),static_cast<unsigned long long>(c.rejected));
+                    return image;
                 },true);
         }catch(...){SDL_Log("Texture streaming unavailable; using fallback material");}
     }
@@ -636,7 +645,7 @@ int main(int argc,char** argv){
         }
         if(memory_pressure.exchange(false)){
             if(stream)stream->stop();
-            if(hardware_active){hardware.discard_streamed();hardware.reset_targets();}
+            if(hardware_active){hardware.discard_streamed();hardware.reset_targets();hardware.scale_percent=50;controller.scale=50;controller.clear();}
             SDL_Log("Low memory: optional streamed textures released; fallback until next launch");
         }
         if(stream){
@@ -678,8 +687,9 @@ int main(int argc,char** argv){
                     SDL_Log("Preview %.1f FPS | %.2f ms frame | %.2f ms CPU/wait | scale %u%%",metrics.fps(),metrics.frame_ms(),metrics.work_ms(),scale);
                     if(hardware_active){
                         SDL_Log("Texture residency: %zu streamed, %zu resident bytes, %zu pinned bytes, %zu peak streamed bytes, %zu upgrades, %zu evictions, %zu free stream budget",hardware.streamed_textures.size(),hardware.streamed_bytes,hardware.pinned_texture_bytes,hardware.peak_streamed_bytes,hardware.texture_upgrades,hardware.texture_evictions,hardware.stream_budget);
+                        SDL_Log("Texture transfer: %zu bytes staging capacity, %zu uploads, %zu failed uploads",hardware.staging_capacity,hardware.stream_uploads,hardware.stream_upload_failures);
                     }
-                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.25.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
+                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.26.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
                 }
                 metrics.clear();
             }

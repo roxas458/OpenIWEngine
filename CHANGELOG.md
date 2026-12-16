@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.26.0 — Advanced Graphics Cache & Memory Stability
+
+- Add a versioned, bounded best-effort disk cache for streamed static-preview RGBA images.
+- Validate entry headers, content fingerprints, size, budget and payload checksum; recover from corrupt entries.
+- Prune older completed cache entries, reuse a bounded cyclic GPU transfer buffer, and release it on memory pressure.
+- Request reduced resolution after memory pressure; report cache and GPU upload counters.
+- Add synthetic persistent-cache, invalidation, corruption and quota regression tests. No CI dispatched or tests run.
+
 ## 0.25.0 — Advanced Texture Residency & Resource Cache
 
 - Rank static preview texture requests by index coverage and deterministic name order.

@@ -54,20 +54,23 @@ bool upload(SDL_GPUDevice* gpu,SDL_GPUBuffer* dst,const void* bytes,Uint32 size)
     SDL_UploadToGPUBuffer(pass,&src,&region,false);SDL_EndGPUCopyPass(pass);
     bool ok=SDL_SubmitGPUCommandBuffer(cmd);SDL_ReleaseGPUTransferBuffer(gpu,transfer);return ok;
 }
-bool upload_image(SDL_GPUDevice* gpu,SDL_GPUTexture* dst,const openiw::Texture& image){
+bool upload_image(SDL_GPUDevice* gpu,SDL_GPUTexture* dst,const openiw::Texture& image,SDL_GPUTransferBuffer* staging=nullptr){
+    if(image.rgba.empty()||image.rgba.size()>64u*1024u*1024u)return false;
     SDL_GPUTransferBufferCreateInfo t{};t.usage=SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;t.size=static_cast<Uint32>(image.rgba.size());
-    auto* transfer=SDL_CreateGPUTransferBuffer(gpu,&t);if(!transfer)return false;
-    auto* p=SDL_MapGPUTransferBuffer(gpu,transfer,false);
-    if(!p){SDL_ReleaseGPUTransferBuffer(gpu,transfer);return false;}
+    auto* transfer=staging?staging:SDL_CreateGPUTransferBuffer(gpu,&t);
+    if(!transfer)return false;
+    auto cleanup=[&](){if(!staging)SDL_ReleaseGPUTransferBuffer(gpu,transfer);};
+    auto* p=SDL_MapGPUTransferBuffer(gpu,transfer,staging!=nullptr);
+    if(!p){cleanup();return false;}
     std::memcpy(p,image.rgba.data(),image.rgba.size());SDL_UnmapGPUTransferBuffer(gpu,transfer);
     auto* cmd=SDL_AcquireGPUCommandBuffer(gpu);
-    if(!cmd){SDL_ReleaseGPUTransferBuffer(gpu,transfer);return false;}
+    if(!cmd){cleanup();return false;}
     auto* pass=SDL_BeginGPUCopyPass(cmd);
-    if(!pass){SDL_CancelGPUCommandBuffer(cmd);SDL_ReleaseGPUTransferBuffer(gpu,transfer);return false;}
+    if(!pass){SDL_CancelGPUCommandBuffer(cmd);cleanup();return false;}
     SDL_GPUTextureTransferInfo source{};source.transfer_buffer=transfer;source.pixels_per_row=image.width;source.rows_per_layer=image.height;
     SDL_GPUTextureRegion region{};region.texture=dst;region.w=image.width;region.h=image.height;region.d=1;
     SDL_UploadToGPUTexture(pass,&source,&region,false);SDL_EndGPUCopyPass(pass);
-    bool ok=SDL_SubmitGPUCommandBuffer(cmd);SDL_ReleaseGPUTransferBuffer(gpu,transfer);return ok;
+    bool ok=SDL_SubmitGPUCommandBuffer(cmd);cleanup();return ok;
 }
 }
 bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::Mesh& mesh,const openiw::Texture& image,const std::map<std::string,openiw::Texture>& materials,const std::map<unsigned,openiw::Texture>& lightmaps,const openiw::Texture* normal,const openiw::Texture* reflection,std::size_t budget){
@@ -304,9 +307,18 @@ bool HardwareMesh::stream_texture(const std::string& name,const openiw::Texture&
     t.usage=SDL_GPU_TEXTUREUSAGE_SAMPLER;t.width=source.width;t.height=source.height;
     t.layer_count_or_depth=1;t.num_levels=1;t.sample_count=SDL_GPU_SAMPLECOUNT_1;
     auto* texture=SDL_CreateGPUTexture(gpu,&t);
-    if(!texture)return false;
-    if(!upload_image(gpu,texture,source)){SDL_ReleaseGPUTexture(gpu,texture);return false;}
+    if(!texture){++stream_upload_failures;return false;}
     const auto size=source.rgba.size();
+    if(size<=4u*1024u*1024u&&staging_capacity<size){
+        SDL_GPUTransferBufferCreateInfo ci{};ci.usage=SDL_GPU_TRANSFERBUFFERUSAGE_UPLOAD;
+        ci.size=static_cast<Uint32>(size);
+        if(auto* replacement=SDL_CreateGPUTransferBuffer(gpu,&ci)){
+            release_stream_staging();stream_staging=replacement;staging_capacity=size;
+        }
+    }
+    auto* staging=staging_capacity>=size?stream_staging:nullptr;
+    if(!upload_image(gpu,texture,source,staging)){++stream_upload_failures;SDL_ReleaseGPUTexture(gpu,texture);return false;}
+    ++stream_uploads;
     if(existing==streamed_textures.end()){
         try{streamed_textures.emplace(name,ResidentTexture{texture,size});}
         catch(...){SDL_ReleaseGPUTexture(gpu,texture);return false;}
@@ -329,6 +341,10 @@ void HardwareMesh::evict_unused_streamed(){
         SDL_ReleaseGPUTexture(gpu,texture);it=streamed_textures.erase(it);++texture_evictions;
     }
 }
+void HardwareMesh::release_stream_staging(){
+    if(gpu&&stream_staging)SDL_ReleaseGPUTransferBuffer(gpu,stream_staging);
+    stream_staging=nullptr;staging_capacity=0;
+}
 void HardwareMesh::discard_streamed(){
     if(!gpu)return;
     for(const auto& item:streamed_textures){
@@ -336,7 +352,7 @@ void HardwareMesh::discard_streamed(){
         for(auto& b:batches)if(b.texture==texture)b.texture=albedo;
         SDL_ReleaseGPUTexture(gpu,texture);++texture_evictions;
     }
-    streamed_textures.clear();stream_budget=stream_limit;streamed_bytes=0;
+    streamed_textures.clear();stream_budget=stream_limit;streamed_bytes=0;release_stream_staging();
 }
 void HardwareMesh::reset_targets(){
     if(gpu&&depth)SDL_ReleaseGPUTexture(gpu,depth);
@@ -359,4 +375,5 @@ void HardwareMesh::release(){
     if(pipeline)SDL_ReleaseGPUGraphicsPipeline(gpu,pipeline);
     depth=albedo=ui_white=neutral_map=normal_map=reflection_map=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;width=height=count=0;presented=false;stream_budget=stream_limit=0;
     pinned_texture_bytes=streamed_bytes=peak_streamed_bytes=texture_upgrades=texture_evictions=0;
+    stream_uploads=stream_upload_failures=0;
 }

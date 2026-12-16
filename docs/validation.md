@@ -61,3 +61,7 @@ Source-only change. Added deterministic CPU queue tests for cumulative limits, d
 ## 0.25.0 checkpoint
 
 Source-only change. Added deterministic priority and progressive decoding tests. Existing manual build workflows remain workflow_dispatch-only. No tests, builds, driver memory measurements or performance benchmarks performed. Runtime mip replacements and low-memory cleanup need hardware validation.
+
+## 0.26.0 checkpoint
+
+Source-only change. Added synthetic disk-cache test covering persistence, content invalidation, corrupted-payload recovery and bounded completed-file pruning. Cache fingerprints and checksums are not cryptographic. No compilation, test execution, device benchmarking or actual GPU memory measurements. Main workflow dispatch only.

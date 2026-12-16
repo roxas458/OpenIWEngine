@@ -2,20 +2,26 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.25.0-blue)
+![Version](https://img.shields.io/badge/version-0.26.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.25.0 — Advanced Texture Residency & Resource Cache
+## Version 0.26.0 — Advanced Graphics Cache & Memory Stability
+
+- Persistent, optional decoded-image cache for static previews, with content invalidation and bounded completed-file pruning.
+- Reusable streamed-image transfer buffer and memory-pressure cleanup shared by Vulkan and Metal.
+- Source-only release: current desktop and mobile builds and regression tests remain unverified.
+
+### Earlier compatibility milestones
 
 - Experimental PC32 MaterialTechniqueSet prefix traversal: 34 technique references, passes, vertex declarations, shader program bytes, argument arrays and literal constants.
 - Logical virtual-block accounting and typed backward references to already parsed objects; top-level insert aliases for technique sets.
 - Sequential supported prefix parsing and precise failure offsets. No D3D9 bytecode execution or shader conversion.
 - 0.17.0 passed all four platform builds and 15 synthetic tests on each desktop OS. A local Windows test reported working navigation and wall collision.
-- Retail Shipment FastFile inflation and catalog reading succeeded on 0.17.0 (540 records, including 164 technique sets); its world payload did not load. The 0.22.0 parser still requires retail validation.
+- Retail Shipment FastFile inflation and catalog reading succeeded on 0.17.0 (540 records, including 164 technique sets); its world payload did not load. The current parser still requires retail validation.
 
 ## Build the native foundation
 
@@ -119,3 +125,7 @@ For ordinary imported static previews, external material textures are resolved/d
 ## 0.25.0 progressive residency
 
 Static preview texture requests are ordered by aggregate index count, with deterministic name tie-breaking. The worker first tries compact decoded images up to 256 KiB using half its remaining budget, then attempts larger mip levels (up to 4 MiB) with the remaining budget. The main thread swaps in successful larger textures and releases replaced GPU handles. Accounting is conservative: the worker charges both decoded generations and the renderer requires room for a replacement before releasing the old one. Unreferenced streamed textures can be evicted during statistics collection; static batches normally keep their textures referenced. Low-memory cleanup still drops all optional streamed textures. Diagnostics report nominal decoded RGBA bytes, not driver VRAM or total memory. This is progressive startup residency, not a persistent disk cache, view-dependent streaming, full GPU mip chains or device-loss recovery. Source-only; no builds or tests executed.
+
+## 0.26.0 disk texture cache
+
+The optional static-preview texture worker stores decoded RGBA images in the local app preference directory (`texture-cache-v1`). Entries are keyed by source-content fingerprints, source length, decoder format version and requested output budget. Source bytes still have to be read; cache hits avoid decoding. Header, dimensions, payload size and non-cryptographic checksum are validated; malformed entries are discarded. The cache prunes oldest completed entries before writing, targeting 32 MiB on mobile / 128 MiB desktop and at most 256 completed entries. Writes publish by rename from unique temporary directories. This is a best-effort local cache, not a security boundary or multi-process hard quota; interrupted temporary writes may remain. `--no-cache` bypasses it. Nothing is uploaded or bundled with the project. Streamed GPU uploads reuse a cyclic transfer buffer with a nominal capacity of up to 4 MiB; memory-pressure handling releases optional textures, staging and targets, and requests a smaller render scale. Diagnostics count cache results and upload outcomes. Full GPU device recovery is not implemented. Source-only; no builds or tests executed.
