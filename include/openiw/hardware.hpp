@@ -15,6 +15,8 @@ struct HardwareMesh {
     SDL_GPUTextureFormat color_format{};
     unsigned scale_percent=100;
     bool presented=false;
+    const char* failure_stage="none";
+    std::uint64_t skipped_frames{},target_rebuilds{};
     bool scaling_available=true;
     unsigned target_scale=100;
     SDL_GPUTextureFormat depth_format{SDL_GPU_TEXTUREFORMAT_D16_UNORM};

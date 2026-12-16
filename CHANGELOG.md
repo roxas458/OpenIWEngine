@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.27.0 — Advanced GPU Lifecycle & Cross-Platform Stability
+
+- Centralize SDL GPU creation and teardown; allow bounded recreation for small static previews.
+- Retain a limited CPU snapshot without duplicating geometry or texture vectors; release it under memory pressure.
+- Restart texture streaming with the existing local cache after successful GPU initialization.
+- Invalidate transient targets and staging on foreground resume; distinguish skipped swapchains and report failure stages.
+- Add synthetic recovery policy and snapshot budget regression assertions. No CI dispatched or tests run.
+
 ## 0.26.0 — Advanced Graphics Cache & Memory Stability
 
 - Add a versioned, bounded best-effort disk cache for streamed static-preview RGBA images.

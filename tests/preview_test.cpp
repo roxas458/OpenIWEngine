@@ -80,6 +80,18 @@ int main(){
     for(unsigned i=0;i<10;++i)metrics.add(100000000,20000000);
     if(std::abs(metrics.fps()-10.)>1e-6||std::abs(metrics.frame_ms()-100.)>1e-6||std::abs(metrics.work_ms()-20.)>1e-6)return 25;
     metrics.clear();if(metrics.frames||metrics.fps()!=0.)return 26;
+    static_assert(openiw::recovery_snapshot_budget(true)==16u*1024u*1024u);
+    static_assert(openiw::recovery_snapshot_budget(false)==32u*1024u*1024u);
+    openiw::RecoveryBudget snapshot{16};
+    if(!snapshot.add(3,4)||snapshot.remaining!=4||snapshot.add(2,4)||snapshot.remaining!=4||
+       snapshot.add(static_cast<std::size_t>(-1),8)||!snapshot.add(4))return 27;
+    openiw::PreviewRecovery recovery;
+    if(recovery.request(true,true)||recovery.request(false,false)||recovery.attempts)return 28;
+    if(!recovery.request(false,true))return 29;
+    recovery.succeeded();
+    if(!recovery.request(false,true)||recovery.request(false,true)||recovery.successes!=1)return 30;
+    openiw::PreviewRecovery disabled;disabled.disable();
+    if(disabled.request(false,true))return 31;
     openiw::Bytes ff{'I','W','f','f','u','1','0','0',5,0,0,0};
     unsigned char plain[]={1,2,3,4};unsigned char compressed[64];mz_ulong len=sizeof(compressed);
     if(mz_compress(compressed,&len,plain,sizeof(plain))!=MZ_OK)return 3;

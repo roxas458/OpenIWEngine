@@ -1,4 +1,4 @@
-# Mobile foundation 0.26.0
+# Mobile foundation 0.27.0
 
 This is a native asset-preview application, not a game. The default GPU path renders indexed mesh geometry with depth testing via Vulkan/Metal. CPU texture preview is a fallback. Touch drag and a logical left joystick rotate the camera. Hardware behavior and original game resources remain unverified.
 
@@ -73,3 +73,8 @@ Shared Vulkan/Metal preview path uses prioritized coarse-to-fine texture loading
 ## 0.26.0 cache and memory pressure
 
 Local decoded texture cache targets 32 MiB of completed files on Android/iOS (128 MiB desktop), at most 256 completed entries, with version/content/budget keys. It is an optional cache of locally supplied images; source reads remain necessary. Streaming reuses up to 4 MiB nominal transfer-buffer capacity with SDL cycling; actual driver allocations can be larger. On memory pressure, stop streaming, release optional GPU textures and transfer buffer, recreate transient targets at reduced requested scale if supported. Fixed-scale users can also receive this emergency reduction; adaptive users can subsequently recover quality. Android versionCode 27 and iOS bundle version 27. No new builds or device tests.
+
+## 0.27.0 — Advanced GPU Lifecycle & Cross-Platform Stability
+
+Shared SDL GPU preview lifecycle now has a bounded, best-effort recreation path after rendering failures. Vulkan and Metal use the existing device/mesh initialization path; transient render targets and upload staging are invalidated on foreground resume. Existing CPU mesh and texture allocations may be retained, without duplication, within an estimated 16 MiB mobile / 32 MiB desktop snapshot budget. Larger previews drop the snapshot and cannot recreate their mesh device in this path. At most two recreation attempts per session; failed initialization stops the preview. Streaming restarts after successful initialization, using the existing source-validated disk cache when enabled. Memory pressure disables recreation and releases the optional CPU snapshot, streamed textures, staging and targets. Empty swapchains count as skipped frames, and logs identify the failure stage. This is not a guarantee of recovery from actual device loss, especially if the driver blocks during idle wait. No device tests or builds performed.
+Android versionCode 28, iOS bundle version 28. Manual-only builds.

@@ -2,17 +2,17 @@
 
 **Native engine research for classic Call of Duty games.**
 
-![Version](https://img.shields.io/badge/version-0.26.0-blue)
+![Version](https://img.shields.io/badge/version-0.27.0-blue)
 ![Language](https://img.shields.io/badge/C%2B%2B-20-blue)
 ![License](https://img.shields.io/badge/license-GPL--3.0-blue)
 ![Status](https://img.shields.io/badge/status-experimental-orange)
 
 OpenIWEngine is an independent project targeting the 2007 PC release as its first compatibility milestone. It does not contain a playable game runtime yet.
 
-## Version 0.26.0 — Advanced Graphics Cache & Memory Stability
+## Version 0.27.0 — Advanced GPU Lifecycle & Cross-Platform Stability
 
-- Persistent, optional decoded-image cache for static previews, with content invalidation and bounded completed-file pruning.
-- Reusable streamed-image transfer buffer and memory-pressure cleanup shared by Vulkan and Metal.
+- Bounded best-effort GPU preview recreation, foreground target invalidation and source-validated texture reload.
+- Optional retained CPU snapshot, released on memory pressure; failure-stage diagnostics.
 - Source-only release: current desktop and mobile builds and regression tests remain unverified.
 
 ### Earlier compatibility milestones
@@ -129,3 +129,7 @@ Static preview texture requests are ordered by aggregate index count, with deter
 ## 0.26.0 disk texture cache
 
 The optional static-preview texture worker stores decoded RGBA images in the local app preference directory (`texture-cache-v1`). Entries are keyed by source-content fingerprints, source length, decoder format version and requested output budget. Source bytes still have to be read; cache hits avoid decoding. Header, dimensions, payload size and non-cryptographic checksum are validated; malformed entries are discarded. The cache prunes oldest completed entries before writing, targeting 32 MiB on mobile / 128 MiB desktop and at most 256 completed entries. Writes publish by rename from unique temporary directories. This is a best-effort local cache, not a security boundary or multi-process hard quota; interrupted temporary writes may remain. `--no-cache` bypasses it. Nothing is uploaded or bundled with the project. Streamed GPU uploads reuse a cyclic transfer buffer with a nominal capacity of up to 4 MiB; memory-pressure handling releases optional textures, staging and targets, and requests a smaller render scale. Diagnostics count cache results and upload outcomes. Full GPU device recovery is not implemented. Source-only; no builds or tests executed.
+
+## 0.27.0 — Advanced GPU Lifecycle & Cross-Platform Stability
+
+Shared SDL GPU preview lifecycle now has a bounded, best-effort recreation path after rendering failures. Vulkan and Metal use the existing device/mesh initialization path; transient render targets and upload staging are invalidated on foreground resume. Existing CPU mesh and texture allocations may be retained, without duplication, within an estimated 16 MiB mobile / 32 MiB desktop snapshot budget. Larger previews drop the snapshot and cannot recreate their mesh device in this path. At most two recreation attempts per session; failed initialization stops the preview. Streaming restarts after successful initialization, using the existing source-validated disk cache when enabled. Memory pressure disables recreation and releases the optional CPU snapshot, streamed textures, staging and targets. Empty swapchains count as skipped frames, and logs identify the failure stage. This is not a guarantee of recovery from actual device loss, especially if the driver blocks during idle wait. No device tests or builds performed.

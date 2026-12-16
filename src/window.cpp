@@ -261,7 +261,7 @@ struct GpuImage {
     void release(){
         if(image)SDL_ReleaseGPUTexture(gpu,image);
         if(transfer)SDL_ReleaseGPUTransferBuffer(gpu,transfer);
-        image=nullptr;transfer=nullptr;
+        image=nullptr;transfer=nullptr;gpu=nullptr;
     }
     bool frame(SDL_Window* window,const openiw::Bytes& pixels){
         if(pixels.size()!=std::size_t(openiw::preview_width)*openiw::preview_height*4)return false;
@@ -375,7 +375,7 @@ int main(int argc,char** argv){
         SDL_Log("Zone metadata: %zu assets (payload rendering unavailable)",metadata->assets.size());
         if(model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()){SDL_Quit();return 0;}
     }
-    SDL_Log("OpenIWEngine 0.26.0 — experimental preview runtime");
+    SDL_Log("OpenIWEngine 0.27.0 — experimental preview runtime");
     auto asset=openiw::checker_texture();
     if(!demo&&!material_demo&&model.empty()&&native_vertices.empty()&&zone_model.empty()&&scene_file.empty()&&zone_world.empty()&&!root.empty()){
         auto choices=scene_choices(root,choose_scene);
@@ -564,22 +564,34 @@ int main(int argc,char** argv){
         }
     }
     collision_mesh.reset();scene_starts.clear();
-    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.26.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
+    SDL_Window* window=SDL_CreateWindow("OpenIWEngine 0.27.0",960,540,smoke?SDL_WINDOW_HIDDEN:SDL_WINDOW_RESIZABLE);
     if(!window){SDL_Log("%s",SDL_GetError());SDL_Quit();return 1;}
     SDL_GPUDevice* gpu=nullptr;GpuImage gpu_image;HardwareMesh hardware;bool hardware_active=false;
     SDL_Renderer* renderer=nullptr;SDL_Texture* texture=nullptr;
-    if(backend){
-        bool metal=std::string_view(backend)=="metal";
+    bool claimed=false;
+    auto destroy_gpu=[&](){
+        if(!gpu)return;
+        if(!SDL_WaitForGPUIdle(gpu))SDL_Log("GPU idle wait failed: %s",SDL_GetError());
+        hardware.release();gpu_image.release();
+        if(claimed)SDL_ReleaseWindowFromGPUDevice(gpu,window);
+        SDL_DestroyGPUDevice(gpu);gpu=nullptr;claimed=false;hardware_active=false;
+    };
+    auto create_gpu=[&](unsigned scale,bool require_mesh){
+        if(!backend)return false;
+        const bool metal=std::string_view(backend)=="metal";
         gpu=SDL_CreateGPUDevice(metal?SDL_GPU_SHADERFORMAT_MSL:SDL_GPU_SHADERFORMAT_SPIRV,false,backend);
-        if(gpu){
-            SDL_Log("GPU backend: %s",SDL_GetGPUDeviceDriver(gpu));
-            bool claimed=SDL_ClaimWindowForGPUDevice(gpu,window);
-            hardware.scale_percent=settings.scale_percent;
-            if(claimed&&!texture_only)hardware_active=hardware.init(gpu,window,mesh,asset,materials,lightmaps,surface_maps.normal.rgba.empty()?nullptr:&surface_maps.normal,surface_maps.reflection.rgba.empty()?nullptr:&surface_maps.reflection,texture_budget);
-            if(!hardware_active)hardware.release();
-            if(!claimed||(!hardware_active&&!gpu_image.init(gpu))){gpu_image.release();if(claimed)SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);gpu=nullptr;}
+        if(!gpu){SDL_Log("GPU creation failed: %s",SDL_GetError());return false;}
+        SDL_Log("GPU backend: %s",SDL_GetGPUDeviceDriver(gpu));
+        claimed=SDL_ClaimWindowForGPUDevice(gpu,window);
+        hardware.scale_percent=scale;
+        if(claimed&&!texture_only)hardware_active=hardware.init(gpu,window,mesh,asset,materials,lightmaps,surface_maps.normal.rgba.empty()?nullptr:&surface_maps.normal,surface_maps.reflection.rgba.empty()?nullptr:&surface_maps.reflection,texture_budget);
+        if(!hardware_active)hardware.release();
+        if(!claimed||(require_mesh&&!hardware_active)||(!hardware_active&&!gpu_image.init(gpu))){
+            SDL_Log("GPU initialization failed: %s",SDL_GetError());destroy_gpu();return false;
         }
-    }
+        return true;
+    };
+    create_gpu(settings.scale_percent,(imported||gpu_smoke||explore)&&!texture_only);
     if(!gpu){
         renderer=SDL_CreateRenderer(window,smoke?"software":nullptr);
         if(renderer)texture=SDL_CreateTexture(renderer,SDL_PIXELFORMAT_RGBA32,SDL_TEXTUREACCESS_STREAMING,openiw::preview_width,openiw::preview_height);
@@ -587,15 +599,16 @@ int main(int argc,char** argv){
     if((imported||gpu_smoke||explore)&&!hardware_active&&!texture_only){
         SDL_Log("Imported model requires a working GPU mesh backend");
         if(texture)SDL_DestroyTexture(texture);if(renderer)SDL_DestroyRenderer(renderer);
-        if(gpu){SDL_WaitForGPUIdle(gpu);gpu_image.release();SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);}
+        destroy_gpu();
         SDL_DestroyWindow(window);SDL_Quit();return 1;
     }
     std::unique_ptr<openiw::TextureStream> stream;
     const fs::path cache_dir=(no_cache||config.empty())?fs::path{}:config.parent_path()/"texture-cache-v1";
     constexpr std::uintmax_t cache_limit=(mobile?32u:128u)*1024u*1024u;
-    if(hardware_active&&!stream_names.empty()&&hardware.stream_budget>=4){
+    auto start_stream=[&](){
+        if(!hardware_active||stream_names.empty()||hardware.stream_budget<4)return;
         try{
-            stream=std::make_unique<openiw::TextureStream>(std::move(stream_names),hardware.stream_budget,
+            stream=std::make_unique<openiw::TextureStream>(stream_names,hardware.stream_budget,
                 [root,cache_dir,cache_limit,lookup=std::optional<TextureLookup>{},cache=std::optional<openiw::TextureDiskCache>{}](const std::string& name,std::size_t budget) mutable {
                     if(!lookup)lookup.emplace(root);
                     if(!cache)cache.emplace(cache_dir,cache_limit);
@@ -605,9 +618,32 @@ int main(int argc,char** argv){
                     return image;
                 },true);
         }catch(...){SDL_Log("Texture streaming unavailable; using fallback material");}
+    };
+    start_stream();
+    // Keep already-owned CPU data only if it fits a separate recovery budget.
+    // No additional copy of the geometry or pixels is made.
+    openiw::RecoveryBudget snapshot{openiw::recovery_snapshot_budget(mobile)};
+    bool keep_snapshot=hardware_active&&
+        snapshot.add(mesh.vertices.capacity(),sizeof(openiw::Vertex))&&
+        snapshot.add(mesh.indices.capacity(),sizeof(std::uint32_t))&&
+        snapshot.add(mesh.ranges.capacity(),sizeof(openiw::MeshRange))&&
+        snapshot.add(asset.rgba.capacity())&&snapshot.add(surface_maps.normal.rgba.capacity())&&
+        snapshot.add(surface_maps.reflection.rgba.capacity())&&snapshot.add(mesh.texture_name.capacity());
+    if(keep_snapshot)for(const auto& range:mesh.ranges)
+        if(!snapshot.add(range.material.capacity())){keep_snapshot=false;break;}
+    if(keep_snapshot)for(const auto& [name,t]:materials)
+        if(!snapshot.add(name.capacity())||!snapshot.add(t.rgba.capacity())||!snapshot.add(128)){keep_snapshot=false;break;}
+    if(keep_snapshot)for(const auto& [slot,t]:lightmaps){
+        (void)slot;if(!snapshot.add(t.rgba.capacity())||!snapshot.add(128)){keep_snapshot=false;break;}
     }
-    materials.clear();lightmaps.clear();surface_maps={};
-    if(hardware_active){mesh=openiw::Mesh{};asset.rgba.clear();asset.rgba.shrink_to_fit();}
+    auto drop_snapshot=[&](){
+        materials.clear();lightmaps.clear();surface_maps={};mesh=openiw::Mesh{};
+        if(hardware_active)asset=openiw::Texture{};
+        keep_snapshot=false;
+    };
+    if(!keep_snapshot)drop_snapshot();
+    else SDL_Log("Recovery CPU snapshot payload: %zu bytes",openiw::recovery_snapshot_budget(mobile)-snapshot.remaining);
+    openiw::PreviewRecovery recovery;
     int status=0;float yaw=walk?-walker.camera.yaw:.45f,pitch=walk?0.f:.3f,distance=4.f;openiw::Bytes frame;
     openiw::OrbitInput stick;SDL_FingerID finger=0;
     PreviewAudio audio;if(!wav.empty()&&!audio.play(wav))SDL_Log("Audio preview unavailable: %s",SDL_GetError());
@@ -641,10 +677,12 @@ int main(int argc,char** argv){
         if(resumed!=seen_resume){
             seen_resume=resumed;stick.reset();finger=0;previous_tick=SDL_GetTicks();
             controller.clear();metrics.clear();previous_present=0;
-            if(hardware_active)hardware.reset_targets();
+            if(hardware_active){hardware.reset_targets();hardware.release_stream_staging();}
+            SDL_Log("Foreground generation %u: transient GPU targets invalidated",resumed);
         }
         if(memory_pressure.exchange(false)){
             if(stream)stream->stop();
+            recovery.disable();drop_snapshot();
             if(hardware_active){hardware.discard_streamed();hardware.reset_targets();hardware.scale_percent=50;controller.scale=50;controller.clear();}
             SDL_Log("Low memory: optional streamed textures released; fallback until next launch");
         }
@@ -670,7 +708,23 @@ int main(int argc,char** argv){
         bool ok=hardware_active?hardware.draw(window,yaw,pitch,distance,touch_ui,stick.x,stick.y,explore?&camera:nullptr):gpu?gpu_image.frame(window,frame):
             SDL_UpdateTexture(texture,nullptr,frame.data(),openiw::preview_width*4)&&
             SDL_RenderClear(renderer)&&SDL_RenderTexture(renderer,texture,nullptr,nullptr)&&SDL_RenderPresent(renderer);
-        if(!ok){SDL_Log("Frame failed: %s",SDL_GetError());status=1;break;}
+        if(!ok){
+            SDL_Log("Frame failed at %s: %s",hardware_active?hardware.failure_stage:"image presentation",SDL_GetError());
+            if(suspended.load())continue;
+            if(gpu&&!smoke&&!gpu_smoke&&recovery.request(false,!hardware_active||keep_snapshot)){
+                const bool require_mesh=hardware_active;
+                const auto scale=std::min(settings.scale_percent,hardware.scale_percent);
+                SDL_Log("GPU recovery attempt %u",recovery.attempts);
+                stream.reset();destroy_gpu();
+                if(create_gpu(scale,require_mesh)){
+                    recovery.succeeded();start_stream();controller.reset(settings.scale_percent);
+                    controller.scale=scale;metrics.clear();previous_present=0;stick.reset();finger=0;previous_tick=SDL_GetTicks();
+                    SDL_Log("GPU recovery initialized; waiting for next rendered frame");continue;
+                }
+                SDL_Log("GPU recreation failed; stopping preview");
+            }
+            status=1;break;
+        }
         const Uint64 completed=SDL_GetTicksNS();
         if(hardware_active&&hardware.presented&&!gpu_smoke){
             if(adaptive&&hardware.scaling_available){
@@ -687,9 +741,10 @@ int main(int argc,char** argv){
                     SDL_Log("Preview %.1f FPS | %.2f ms frame | %.2f ms CPU/wait | scale %u%%",metrics.fps(),metrics.frame_ms(),metrics.work_ms(),scale);
                     if(hardware_active){
                         SDL_Log("Texture residency: %zu streamed, %zu resident bytes, %zu pinned bytes, %zu peak streamed bytes, %zu upgrades, %zu evictions, %zu free stream budget",hardware.streamed_textures.size(),hardware.streamed_bytes,hardware.pinned_texture_bytes,hardware.peak_streamed_bytes,hardware.texture_upgrades,hardware.texture_evictions,hardware.stream_budget);
+                        SDL_Log("GPU lifecycle: %u recovery attempts, %u initialized, %llu skipped frames, %llu target rebuilds",recovery.attempts,recovery.successes,static_cast<unsigned long long>(hardware.skipped_frames),static_cast<unsigned long long>(hardware.target_rebuilds));
                         SDL_Log("Texture transfer: %zu bytes staging capacity, %zu uploads, %zu failed uploads",hardware.staging_capacity,hardware.stream_uploads,hardware.stream_upload_failures);
                     }
-                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.26.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
+                    if(!mobile&&show_stats){char title[160];std::snprintf(title,sizeof(title),"OpenIWEngine 0.27.0 | %.1f FPS | %.2f ms | %u%%",metrics.fps(),metrics.frame_ms(),scale);SDL_SetWindowTitle(window,title);}
                 }
                 metrics.clear();
             }
@@ -702,7 +757,7 @@ int main(int argc,char** argv){
     }
     stream.reset();
     if(texture)SDL_DestroyTexture(texture);if(renderer)SDL_DestroyRenderer(renderer);
-    if(gpu){SDL_WaitForGPUIdle(gpu);hardware.release();gpu_image.release();SDL_ReleaseWindowFromGPUDevice(gpu,window);SDL_DestroyGPUDevice(gpu);}
+    destroy_gpu();
     if(gpu_smoke&&test_frames<3)status=1;
     if(gpu_smoke&&status==0)SDL_Log("GPU smoke: three frames presented");
     audio.stop();SDL_DestroyWindow(window);SDL_SetEventFilter(nullptr,nullptr);SDL_Quit();return status;

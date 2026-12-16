@@ -65,3 +65,7 @@ Source-only change. Added deterministic priority and progressive decoding tests.
 ## 0.26.0 checkpoint
 
 Source-only change. Added synthetic disk-cache test covering persistence, content invalidation, corrupted-payload recovery and bounded completed-file pruning. Cache fingerprints and checksums are not cryptographic. No compilation, test execution, device benchmarking or actual GPU memory measurements. Main workflow dispatch only.
+
+## 0.27.0 checkpoint
+
+Source-only change. Added policy assertions for bounded snapshot accounting, suspended-state gating, attempt limits and memory-pressure disable. GPU device recreation, backgrounding and cached reload have not been tested on hardware. No compilation or tests executed. Main workflows remain workflow_dispatch-only.

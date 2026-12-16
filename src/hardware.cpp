@@ -216,12 +216,13 @@ bool HardwareMesh::init(SDL_GPUDevice* device,SDL_Window* window,const openiw::M
     SDL_ReleaseGPUShader(gpu,vs);SDL_ReleaseGPUShader(gpu,fs);return pipeline!=nullptr;
 }
 bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,bool touch_ui,float stick_x,float stick_y,const openiw::ExploreCamera* camera){
-    presented=false;
+    presented=false;failure_stage="command buffer";
+    if(!gpu||!pipeline)return false;
     auto* cmd=SDL_AcquireGPUCommandBuffer(gpu);if(!cmd)return false;
     SDL_GPUTexture* swap=nullptr;Uint32 w=0,h=0;
+    failure_stage="swapchain acquisition";
     if(!SDL_WaitAndAcquireGPUSwapchainTexture(cmd,window,&swap,&w,&h)){SDL_CancelGPUCommandBuffer(cmd);return false;}
-    if(!swap)return SDL_SubmitGPUCommandBuffer(cmd);
-    if(!w||!h){SDL_SubmitGPUCommandBuffer(cmd);return false;}
+    if(!swap||!w||!h){++skipped_frames;failure_stage="empty swapchain submission";return SDL_SubmitGPUCommandBuffer(cmd);}
     if(!scaling_available)scale_percent=100;
     unsigned rw=openiw::scaled_extent(w,scale_percent),rh=openiw::scaled_extent(h,scale_percent);
     bool scaled=rw!=w||rh!=h;
@@ -231,6 +232,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
         scaling_available=false;scale_percent=100;rw=w;rh=h;scaled=false;
     }
     if(!depth||width!=rw||height!=rh||bool(scaled_color)!=scaled){
+        failure_stage="render target allocation";
         SDL_GPUTextureCreateInfo d{};d.type=SDL_GPU_TEXTURETYPE_2D;d.format=depth_format;
         d.usage=SDL_GPU_TEXTUREUSAGE_DEPTH_STENCIL_TARGET;d.width=rw;d.height=rh;d.layer_count_or_depth=1;
         d.num_levels=1;d.sample_count=SDL_GPU_SAMPLECOUNT_1;
@@ -245,10 +247,10 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
             if(target)SDL_ReleaseGPUTexture(gpu,target);
             SDL_Log("Render target allocation failed: %s",SDL_GetError());
             // Retry at reduced resolution on the next frame, without destroying the old targets.
-            if(scaling_available&&scale_percent>50){scale_percent=std::max(50u,scale_percent-10u);return SDL_SubmitGPUCommandBuffer(cmd);}
+            if(scaling_available&&scale_percent>50){scale_percent=std::max(50u,scale_percent-10u);++skipped_frames;return SDL_SubmitGPUCommandBuffer(cmd);}
             SDL_SubmitGPUCommandBuffer(cmd);return false;
         }
-        reset_targets();depth=replacement;scaled_color=target;width=rw;height=rh;target_scale=scale_percent;
+        reset_targets();depth=replacement;scaled_color=target;width=rw;height=rh;target_scale=scale_percent;++target_rebuilds;
         SDL_Log("Render targets: %ux%u (window %ux%u)",rw,rh,w,h);
     }
     SDL_GPUColorTargetInfo color{};color.texture=scaled?scaled_color:swap;color.clear_color={.06f,.09f,.13f,1.f};
@@ -258,6 +260,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     d.stencil_load_op=SDL_GPU_LOADOP_DONT_CARE;d.stencil_store_op=SDL_GPU_STOREOP_DONT_CARE;
     auto m=camera?camera->matrix(float(w)/float(h?h:1)):openiw::orbit_matrix(yaw,pitch,float(w)/float(h?h:1),distance);
     SDL_PushGPUVertexUniformData(cmd,0,m.data(),sizeof(m));
+    failure_stage="scene render pass";
     auto* pass=SDL_BeginGPURenderPass(cmd,&color,1,&d);
     if(!pass){SDL_SubmitGPUCommandBuffer(cmd);return false;}
     SDL_GPUBufferBinding vb{vertices,0},ib{indices,0};
@@ -272,6 +275,7 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
     if(touch_ui){
         color.load_op=SDL_GPU_LOADOP_LOAD;color.cycle=false;d.cycle=false;
         // Clear depth for the overlay; preserve scene color.
+        failure_stage="overlay render pass";
         auto* ui_pass=SDL_BeginGPURenderPass(cmd,&color,1,&d);
         if(!ui_pass){SDL_SubmitGPUCommandBuffer(cmd);return false;}
         SDL_BindGPUGraphicsPipeline(ui_pass,pipeline);
@@ -293,7 +297,8 @@ bool HardwareMesh::draw(SDL_Window* window,float yaw,float pitch,float distance,
         blit.load_op=SDL_GPU_LOADOP_DONT_CARE;blit.filter=SDL_GPU_FILTER_LINEAR;
         SDL_BlitGPUTexture(cmd,&blit);
     }
-    presented=SDL_SubmitGPUCommandBuffer(cmd);return presented;
+    failure_stage="frame submission";
+    presented=SDL_SubmitGPUCommandBuffer(cmd);if(presented)failure_stage="none";return presented;
 }
 bool HardwareMesh::stream_texture(const std::string& name,const openiw::Texture& source){
     if(!gpu||name.empty()||!source.width||!source.height||
@@ -376,4 +381,5 @@ void HardwareMesh::release(){
     depth=albedo=ui_white=neutral_map=normal_map=reflection_map=nullptr;sampler=light_sampler=nullptr;vertices=indices=ui_vertices=nullptr;pipeline=nullptr;gpu=nullptr;width=height=count=0;presented=false;stream_budget=stream_limit=0;
     pinned_texture_bytes=streamed_bytes=peak_streamed_bytes=texture_upgrades=texture_evictions=0;
     stream_uploads=stream_upload_failures=0;
+    failure_stage="none";skipped_frames=target_rebuilds=0;
 }

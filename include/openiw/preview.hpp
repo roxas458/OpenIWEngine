@@ -84,6 +84,25 @@ struct FrameMetrics {
     double frame_ms()const{return frames?double(duration)/frames/1e6:0.;}
     double work_ms()const{return frames?double(work)/frames/1e6:0.;}
 };
+// Bound retained CPU data used to rebuild a small static preview.
+constexpr std::size_t recovery_snapshot_budget(bool mobile){return (mobile?16u:32u)*1024u*1024u;}
+struct RecoveryBudget {
+    std::size_t remaining;
+    bool add(std::size_t count,std::size_t element_size=1){
+        if(element_size&&count>remaining/element_size)return false;
+        remaining-=count*element_size;return true;
+    }
+};
+struct PreviewRecovery {
+    unsigned attempts{},successes{};
+    bool allowed=true;
+    bool request(bool suspended,bool has_snapshot){
+        if(!allowed||suspended||!has_snapshot||attempts>=2)return false;
+        ++attempts;return true;
+    }
+    void succeeded(){++successes;}
+    void disable(){allowed=false;}
+};
 struct PreviewMaterialMaps { Texture normal,reflection; };
 // Generated texture data for the platform-independent material test.
 PreviewMaterialMaps material_test_maps();
